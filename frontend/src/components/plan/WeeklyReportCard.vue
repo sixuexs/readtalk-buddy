@@ -31,7 +31,7 @@
     <!-- 下周草稿（仅最新一份可操作，P3-2） -->
     <view v-if="report.nextWeekDraft" class="wr-draft">
       <text class="wr-draft-title" @tap="draftOpen = !draftOpen">
-        下周处方草稿 {{ draftOpen ? '▴' : '▾' }}
+        下周计划草稿 {{ draftOpen ? '▴' : '▾' }}
       </text>
       <template v-if="draftOpen">
         <text v-if="report.nextWeekDraft.summary" class="wr-draft-summary">{{ report.nextWeekDraft.summary }}</text>
@@ -91,7 +91,7 @@ async function doAdopt() {
 async function doRefresh() {
   uni.showModal({
     title: '重新生成草稿',
-    content: '将基于最新训练数据重新生成下周处方草稿，当前草稿与采纳状态会被清除',
+    content: '将基于最新训练数据重新生成下周计划草稿，当前草稿与采纳状态会被清除',
     success: async (r) => {
       if (!r.confirm) return
       try {
@@ -112,8 +112,9 @@ async function doRefresh() {
 
 <style scoped>
 .wr-card {
-  width: 520rpx;
+  width: 560rpx;
   flex-shrink: 0;
+  white-space: normal;
   background: #fff;
   border-radius: 16rpx;
   border: 2rpx solid #eef1f6;
@@ -164,6 +165,7 @@ async function doRefresh() {
   font-size: 24rpx;
   color: #555;
   line-height: 1.6;
+  word-break: break-word;
 }
 .wr-deltas {
   display: flex;
@@ -195,6 +197,7 @@ async function doRefresh() {
 .wr-highlight-quote {
   font-size: 23rpx;
   color: #3c5140;
+  word-break: break-word;
 }
 .wr-highlight-sub {
   font-size: 20rpx;
@@ -216,6 +219,7 @@ async function doRefresh() {
   font-size: 22rpx;
   color: #666;
   line-height: 1.5;
+  word-break: break-word;
 }
 .wr-draft-task {
   padding: 4rpx 0;
@@ -223,6 +227,7 @@ async function doRefresh() {
 .wr-draft-task-text {
   font-size: 22rpx;
   color: #444;
+  word-break: break-word;
 }
 .wr-draft-actions {
   display: flex;

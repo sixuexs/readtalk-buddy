@@ -63,6 +63,7 @@ export function getHistory(sessionId: string): Promise<HistoryRes> {
       url: `${BASE_URL}/api/simulation/history`,
       method: 'GET',
       data: { sessionId },
+      timeout: 15000,
       success: (res) => resolve(res.data as HistoryRes),
       fail: reject,
     })
@@ -82,12 +83,13 @@ export function getScenario(scenarioId: string): Promise<ScenarioRes> {
   })
 }
 
-// AI 评分
+// AI 评分（LLM 同步调用，耗时较长：显式超时，避免前端无限转圈）
 export function scoreConversation(sessionId: string): Promise<ScoreRes> {
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${BASE_URL}/api/simulation/score?sessionId=${sessionId}`,
       method: 'POST',
+      timeout: 120000,
       success: (res) => resolve(res.data as ScoreRes),
       fail: reject,
     })

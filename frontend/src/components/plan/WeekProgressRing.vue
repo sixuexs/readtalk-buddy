@@ -5,7 +5,7 @@
         <text class="ring-done">{{ done }}</text>
         <text class="ring-total">/ {{ total }}</text>
       </view>
-      <text class="ring-label">本周处方任务</text>
+      <text class="ring-label">本周训练任务</text>
     </view>
     <view class="ring-bar-wrap">
       <view class="ring-bar" :style="{ width: rate + '%' }" />

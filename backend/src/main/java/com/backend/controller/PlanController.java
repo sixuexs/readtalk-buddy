@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 训练处方端点（P2-6，设计文档 §7 / 施工单勘误 #7）。
+ * 训练计划端点（P2-6，设计文档 §7 / 施工单勘误 #7）。
  * <p>reports / adopt / draft-refresh 三端点在 P3-1/P3-2 补。单用户模式 userId 固定 1。
  */
 @RestController
@@ -26,7 +26,7 @@ public class PlanController {
 
     private final PlanService planService;
 
-    /** 首屏聚合：先懒周切换；无 active 处方且样本足够时同步生成（单飞锁防并发）。 */
+    /** 首屏聚合：先懒周切换；无 active 计划且样本足够时同步生成（单飞锁防并发）。 */
     @GetMapping("/current")
     public ApiResponse<?> current() {
         planService.ensureWeekRollover(USER_ID);
@@ -52,7 +52,7 @@ public class PlanController {
         return ApiResponse.ok(data);
     }
 
-    /** 手动重新生成处方（旧计划归档；前端弹窗已明示进度将归档）。 */
+    /** 手动重新生成计划（旧计划归档；前端弹窗已明示进度将归档）。 */
     @PostMapping("/regenerate")
     public ApiResponse<?> regenerate() {
         PrescriptionResult res = planService.generatePrescription(USER_ID, "manual");

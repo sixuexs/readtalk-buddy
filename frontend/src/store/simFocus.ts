@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 
 /**
- * 靶向训练直启参数跨页传递（P2-8）。
+ * 专项练习直启参数跨页传递（P2-8）。
  * 提升页（navigateTo 进入）→ 情景模拟是 tabBar 页（switchTab 不能带 query），
  * 故经模块级 reactive store 传参，仿 store/icebreak.ts 模式。
  */

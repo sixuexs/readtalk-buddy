@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
-/** 训练处方仓储（P2-1）。 */
+/** 训练计划仓储（P2-1）。 */
 @Repository
 public interface TrainingPlanRepository extends MongoRepository<TrainingPlanDocument, String> {
 

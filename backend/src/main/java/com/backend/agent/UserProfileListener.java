@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 /**
  * 用户画像事件监听器 —— 监听到评分完成事件后自动刷新能力统计。
  * <p>P0-2：不再触发 assessAbility（计划重生成），打卡进度不被评分重置。
- * <p>P2-4：追加处方任务自动回销（纯规则）。两段各自 try/catch 互不阻断。
+ * <p>P2-4：追加计划任务自动回销（纯规则）。两段各自 try/catch 互不阻断。
  */
 @Component
 public class UserProfileListener {

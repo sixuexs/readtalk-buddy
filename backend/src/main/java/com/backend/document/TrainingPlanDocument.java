@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 训练处方（P2）—— 能力提升模块的"计划"实体，按 ISO 周版本化。
+ * 训练计划（P2）—— 能力提升模块的"计划"实体，按 ISO 周版本化。
  *
  * <p>同一 userId + weekKey 至多一个 {@link #STATUS_ACTIVE}；旧计划归档不删。
  * schema 与设计文档《能力提升模块重构设计》§3.1/§3.2 一一对应，含勘误 #2 的
@@ -46,7 +46,7 @@ public class TrainingPlanDocument {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class Diagnosis {
-        private List<String> focusSubSkills;   // 本周主攻 1~2 个子技能短名
+        private List<String> focusSubSkills;   // 本周重点 1~2 个子技能短名
         private String summary;                // ≤80字
         private Map<String, Object> stats;     // PlanStatsService 输出快照（原样存档，可溯源）
         private List<EvidenceRef> evidenceRefs;

@@ -21,7 +21,7 @@
       </view>
     </view>
 
-    <!-- 正常态：三段式（今日 / 诊断 / 成长） -->
+    <!-- 正常态：三段式（今日 / 分析 / 成长） -->
     <scroll-view v-else-if="profile" class="plan-scroll" scroll-y>
       <!-- 新徽章里程碑祝贺条（本地已读标记，一次性） -->
       <view v-if="milestone" class="milestone" @tap="milestone = ''">
@@ -64,12 +64,12 @@
           </view>
         </view>
 
-        <!-- ② 训练处方（P2-9：结构化任务系统，取代旧周目标勾选清单） -->
+        <!-- ② 训练计划（P2-9：结构化任务系统，取代旧周目标勾选清单） -->
         <WeekProgressRing v-if="planTasks.length" :done="planDone" :total="planTasks.length" :streak-days="streakDays" />
         <RecommendCard v-if="planCurrent?.recommendation" :rec="planCurrent.recommendation" />
         <view class="card" v-if="planTasks.length">
           <view class="card-header">
-            <text class="card-title">本周训练处方</text>
+            <text class="card-title">本周训练计划</text>
             <text class="card-hint">{{ plan?.weekKey }}</text>
           </view>
           <view v-if="plan?.diagnosis?.summary" class="plan-note">
@@ -84,19 +84,19 @@
           />
         </view>
         <view v-else-if="planGenerating" class="card">
-          <text class="card-text">🧠 AI 正在为你生成训练处方…（约 10~30 秒，稍后自动刷新）</text>
+          <text class="card-text">🧠 AI 正在为你生成训练计划…（约 10~30 秒，稍后自动刷新）</text>
         </view>
         <view v-else-if="planInsufficient" class="card">
           <view class="card-header">
-            <text class="card-title">训练处方未解锁</text>
+            <text class="card-title">训练计划未解锁</text>
           </view>
-          <text class="card-text">完成 3 场带 AI 评分的情景模拟后，系统会基于你的子技能诊断开出处方。先去练一场吧。</text>
+          <text class="card-text">完成 3 场带 AI 评分的情景模拟后，系统会根据你的能力表现制定每周训练计划。先去练一场吧。</text>
         </view>
 
         <!-- 底部操作 -->
         <view class="bottom-actions">
           <view class="btn btn--secondary" @tap="handleRegenerate">
-            <text class="btn-text">刷新处方</text>
+            <text class="btn-text">刷新计划</text>
           </view>
           <view class="btn btn--primary" @tap="goSimulation">
             <text class="btn-text">开始训练</text>
@@ -104,7 +104,7 @@
         </view>
       </view>
 
-      <!-- ══════════ 诊断 ══════════ -->
+      <!-- ══════════ 分析 ══════════ -->
       <view v-show="seg === 'diag'">
         <!-- AI 综合评估 -->
         <view class="card" v-if="profile.assessment">
@@ -133,13 +133,13 @@
         <!-- 子技能下钻（雷达 → 子技能 → 证据） -->
         <view class="card">
           <view class="card-header">
-            <text class="card-title">能力诊断</text>
-            <text class="card-hint">点维度/子技能下钻原话证据</text>
+            <text class="card-title">能力分析</text>
+            <text class="card-hint">点击维度或子技能，查看具体表现记录</text>
           </view>
-          <SkillDrilldown :profile="profile" />
+          <SkillDrilldown :profile="profile" :active="seg === 'diag'" />
         </view>
 
-        <!-- 评估文本再生成（LLM；不触碰处方与打卡） -->
+        <!-- 评估文本再生成（LLM；不触碰计划与打卡） -->
         <view class="bottom-actions">
           <view class="btn btn--secondary" @tap="handleRefreshPlan">
             <text class="btn-text">{{ assessing ? '生成中…' : '刷新评估' }}</text>
@@ -155,7 +155,7 @@
             <text class="card-title">成长趋势</text>
             <text class="card-hint">点标签切换对象</text>
           </view>
-          <TrendChart :profile="profile" />
+          <TrendChart :profile="profile" :active="seg === 'growth'" />
         </view>
 
         <!-- 维度等级（前端现算派生量，不落库） -->
@@ -190,7 +190,7 @@
         <view class="card">
           <view class="card-header">
             <text class="card-title">徽章墙</text>
-            <text class="card-hint">近3场均分≥80掌握 / ≥90精通</text>
+            <text class="card-hint">近 3 场均分 80+ 掌握 · 90+ 精通</text>
           </view>
           <BadgeWall :badges="profile.badges" />
         </view>
@@ -216,7 +216,7 @@
       </view>
     </scroll-view>
 
-    <!-- 处方任务提交弹层（P2-9） -->
+    <!-- 计划任务提交弹层（P2-9） -->
     <TaskSubmitPopup
       :visible="popupVisible"
       :task="popupTask"
@@ -252,7 +252,7 @@ type SegKey = 'today' | 'diag' | 'growth'
 
 const SEGS: { key: SegKey; label: string }[] = [
   { key: 'today', label: '今日' },
-  { key: 'diag', label: '诊断' },
+  { key: 'diag', label: '分析' },
   { key: 'growth', label: '成长' },
 ]
 
@@ -309,7 +309,7 @@ function checkMilestones() {
   }
 }
 
-// ── 训练处方（P2-9）──
+// ── 训练计划（P2-9）──
 const planCurrent = ref<PlanCurrent | null>(null)
 const plan = computed(() => planCurrent.value?.plan ?? null)
 const planTasks = computed(() => plan.value?.tasks ?? [])
@@ -329,7 +329,7 @@ async function loadPlan() {
       if (res.data.generating) startPlanPoll()
     }
   } catch {
-    /* 处方不可用零打扰：不影响评估/诊断/成长段 */
+    /* 计划不可用零打扰：不影响评估/分析/成长段 */
   }
 }
 
@@ -390,18 +390,18 @@ function openSubmit(task: PlanTask) {
   popupVisible.value = true
 }
 
-/** 刷新处方（旧计划归档，弹窗明示） */
+/** 刷新计划（旧计划归档，弹窗明示） */
 function handleRegenerate() {
   uni.showModal({
-    title: '刷新处方',
-    content: '将基于最新训练数据重新生成本周处方，当前任务进度会归档',
+    title: '刷新计划',
+    content: '将基于最新训练数据重新生成本周计划，当前任务进度会归档',
     confirmText: '重新生成',
     success: async (r) => {
       if (!r.confirm) return
       try {
         const res = await regeneratePlan()
         if (res.code === 0 && res.data.status === 'ok') {
-          uni.showToast({ title: '新处方已生成', icon: 'success' })
+          uni.showToast({ title: '新计划已生成', icon: 'success' })
         } else if (res.code === 0 && res.data.status === 'insufficient_data') {
           uni.showToast({ title: '样本不足，先完成几场训练吧', icon: 'none' })
         } else {
@@ -477,7 +477,7 @@ onLoad(() => {
   loadReports()
 })
 
-// 从模拟训练返回时刷新（训练评分 → 统计/处方进度自动回销）
+// 从模拟训练返回时刷新（训练评分 → 统计/计划进度自动回销）
 onShow(() => {
   if (viewMode.value !== 'loading') {
     loadProfile().then(() => checkMilestones())
@@ -955,14 +955,14 @@ onUnmounted(() => stopPlanPoll())
 /* P3-4 周报时间轴 */
 .report-scroll {
   width: 100%;
-  white-space: nowrap;
 }
 .report-track {
   display: flex;
   flex-direction: row;
+  white-space: nowrap;
 }
 
-/* 处方诊断摘要 */
+/* 计划要点摘要 */
 .plan-note {
   background: #f2f6ff;
   border-radius: 10rpx;

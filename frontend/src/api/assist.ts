@@ -30,13 +30,14 @@ export function transcribeAudio(
   })
 }
 
-/** 归属确认后提交复盘：五维评分 + 三库落库 */
+/** 归属确认后提交复盘：五维评分 + 三库落库（LLM 同步调用，耗时较长） */
 export function submitReview(body: ReviewReq): Promise<ReviewRes> {
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${BASE_URL}/api/simulation/assist/review`,
       method: 'POST',
       data: body,
+      timeout: 120000,
       success: (res) => resolve(res.data as ReviewRes),
       fail: reject,
     })

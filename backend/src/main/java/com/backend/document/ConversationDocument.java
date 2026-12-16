@@ -53,7 +53,7 @@ public class ConversationDocument {
     private String selfState;              // 交流时的个人状态标签（顿号拼接，如"紧张、投入"）
     private String selfComment;            // 用户自评评语
 
-    /** P1/P2 靶向训练（能力提升重构）：本场焦点子技能短名 + 开练前基线 + 关联处方任务 id；null = 自由训练 */
+    /** P1/P2 专项练习（能力提升重构）：本场焦点子技能短名 + 开练前基线 + 关联计划任务 id；null = 自由训练 */
     private String focusSubSkill;
     private Integer focusBaseline;
     private String prescriptionTaskId;

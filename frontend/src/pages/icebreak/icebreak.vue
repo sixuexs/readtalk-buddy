@@ -195,7 +195,7 @@ import type { GraphContact } from '@/types/relationGraph'
 import type { IceBreakReq, VirtualCharacter } from '@/types/simulation'
 
 // ── ① 当前情境 ──
-const CONTEXT_PRESETS = ['初次见面', '读书会', '工作会议', '聚会', '面试', '社团活动']
+const CONTEXT_PRESETS = ['初次见面', '读书会', '书友聚会', '朋友小聚', '校园社团', '兴趣小组']
 const context = ref('')
 const customContext = ref('')
 

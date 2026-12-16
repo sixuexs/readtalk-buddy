@@ -1,0 +1,307 @@
+/**
+ * 阅谈智伴管理后台 · 糖果清新设计系统
+ * 色板对齐小程序 frontend/src/constants/freshTheme.ts：
+ * 天蓝主色 + 樱粉/薄荷/暖橙/薰紫点缀，柔和渐变背景 + 白色圆角卡片 + 彩色柔影。
+ */
+
+:root {
+  /* ── 品牌令牌 ── */
+  --rt-primary: #3b9eff;
+  --rt-primary-dark: #1e88e5;
+  --rt-pink: #ff7eb3;
+  --rt-pink-dark: #ff5c9a;
+  --rt-mint: #2ecfa0;
+  --rt-warm: #ffab40;
+  --rt-lavender: #a78bfa;
+
+  --rt-text: #2a3441;
+  --rt-text-secondary: #5c6b7a;
+  --rt-text-muted: #8e9dab;
+  --rt-border: #f0e4f0;
+  --rt-border-light: #f5f0fa;
+
+  --rt-page-gradient: linear-gradient(165deg, #fff0f8 0%, #f0f6ff 45%, #f2fff8 100%);
+  --rt-shadow-blue: 0 6px 24px rgba(59, 158, 255, 0.1);
+  --rt-shadow-pink: 0 6px 24px rgba(255, 126, 179, 0.1);
+  --rt-card-shadow: 0 6px 24px rgba(59, 158, 255, 0.08), 0 2px 8px rgba(255, 126, 179, 0.06);
+  --rt-card-shadow-hover: 0 10px 32px rgba(59, 158, 255, 0.14), 0 4px 12px rgba(255, 126, 179, 0.1);
+
+  --rt-radius-card: 16px;
+  --rt-radius-inner: 12px;
+
+  /* ── Element Plus 主题覆盖 ── */
+  --el-color-primary: #3b9eff;
+  --el-color-primary-dark-2: #1e88e5;
+  --el-color-primary-light-3: #7cc0ff;
+  --el-color-primary-light-5: #a8d4ff;
+  --el-color-primary-light-7: #d4eaff;
+  --el-color-primary-light-8: #e8f4ff;
+  --el-color-primary-light-9: #f3f9ff;
+
+  --el-color-success: #2ecfa0;
+  --el-color-success-dark-2: #25b78c;
+  --el-color-success-light-3: #6eddbb;
+  --el-color-success-light-5: #97e8ce;
+  --el-color-success-light-7: #c0f2e2;
+  --el-color-success-light-8: #d4f7eb;
+  --el-color-success-light-9: #eafbf4;
+
+  --el-color-warning: #ffab40;
+  --el-color-warning-dark-2: #f09829;
+  --el-color-warning-light-3: #ffc479;
+  --el-color-warning-light-5: #ffd59e;
+  --el-color-warning-light-7: #ffe5c4;
+  --el-color-warning-light-8: #ffedd7;
+  --el-color-warning-light-9: #fff6eb;
+
+  --el-color-danger: #ff5c9a;
+  --el-color-danger-dark-2: #f04385;
+  --el-color-danger-light-3: #ff8db8;
+  --el-color-danger-light-5: #ffaeCD;
+  --el-color-danger-light-7: #ffcee1;
+  --el-color-danger-light-8: #ffdeea;
+  --el-color-danger-light-9: #ffeff5;
+
+  --el-color-error: #ff5c9a;
+  --el-color-info: #a78bfa;
+  --el-color-info-dark-2: #8b6cf0;
+  --el-color-info-light-3: #c1aefb;
+  --el-color-info-light-5: #d3c5fc;
+  --el-color-info-light-7: #e5dcfd;
+  --el-color-info-light-8: #eee8fe;
+  --el-color-info-light-9: #f6f3ff;
+
+  --el-text-color-primary: #2a3441;
+  --el-text-color-regular: #5c6b7a;
+  --el-text-color-secondary: #8e9dab;
+  --el-text-color-placeholder: #a8b4c0;
+  --el-border-color: #f0e4f0;
+  --el-border-color-light: #f5f0fa;
+  --el-border-color-lighter: #f8f4fa;
+  --el-fill-color-light: #f7faff;
+  --el-fill-color-lighter: #fafcff;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: transparent;
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+  --el-font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--rt-page-gradient) fixed;
+  color: var(--rt-text);
+  font-family: var(--el-font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 卡片：白色圆角 + 彩色柔影 ── */
+.el-card {
+  border-radius: var(--rt-radius-card);
+  border: 1px solid rgba(240, 228, 240, 0.9);
+  box-shadow: var(--rt-card-shadow);
+  transition: box-shadow 0.25s ease;
+}
+.el-card:hover {
+  box-shadow: var(--rt-card-shadow-hover);
+}
+.el-card__header {
+  border-bottom: 1px dashed var(--rt-border);
+  padding: 14px 20px;
+  font-weight: 600;
+  color: var(--rt-text);
+}
+.el-card__body {
+  padding: 18px 20px;
+}
+
+/* ── 表格 ── */
+.el-table {
+  --el-table-border-color: #f5f0fa;
+  --el-table-header-bg-color: #f7faff;
+  --el-table-header-text-color: #5c6b7a;
+  --el-table-row-hover-bg-color: #f3f9ff;
+  --el-table-text-color: #2a3441;
+  border-radius: var(--rt-radius-inner);
+  overflow: hidden;
+}
+.el-table th.el-table__cell {
+  font-weight: 600;
+}
+.el-table--border .el-table__cell {
+  border-right-color: #f8f4fa;
+}
+
+/* ── 按钮：主操作渐变 + 柔影 ── */
+.el-button {
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+.el-button--primary:not(.is-plain):not(.is-link):not(.is-text) {
+  background: linear-gradient(135deg, #6bb8ff, #2196f3);
+  border: none;
+  box-shadow: 0 4px 12px rgba(59, 158, 255, 0.35);
+}
+.el-button--primary:not(.is-plain):not(.is-link):not(.is-text):hover,
+.el-button--primary:not(.is-plain):not(.is-link):not(.is-text):focus {
+  background: linear-gradient(135deg, #82c4ff, #42a5f5);
+  box-shadow: 0 6px 16px rgba(59, 158, 255, 0.45);
+  transform: translateY(-1px);
+}
+.el-button--danger:not(.is-plain):not(.is-link):not(.is-text) {
+  background: linear-gradient(135deg, #ff8db8, #ff5c9a);
+  border: none;
+  box-shadow: 0 4px 12px rgba(255, 92, 154, 0.3);
+}
+.el-button--danger:not(.is-plain):not(.is-link):not(.is-text):hover,
+.el-button--danger:not(.is-plain):not(.is-link):not(.is-text):focus {
+  background: linear-gradient(135deg, #ffa3c7, #ff70a8);
+  box-shadow: 0 6px 16px rgba(255, 92, 154, 0.4);
+  transform: translateY(-1px);
+}
+.el-button--success:not(.is-plain):not(.is-link):not(.is-text) {
+  background: linear-gradient(135deg, #6ee7b7, #10b981);
+  border: none;
+  box-shadow: 0 4px 12px rgba(46, 207, 160, 0.3);
+}
+.el-button--success:not(.is-plain):not(.is-link):not(.is-text):hover,
+.el-button--success:not(.is-plain):not(.is-link):not(.is-text):focus {
+  background: linear-gradient(135deg, #86efc7, #34d399);
+  transform: translateY(-1px);
+}
+.el-button--warning:not(.is-plain):not(.is-link):not(.is-text) {
+  background: linear-gradient(135deg, #ffc479, #ffab40);
+  border: none;
+  box-shadow: 0 4px 12px rgba(255, 171, 64, 0.3);
+}
+.el-button--warning:not(.is-plain):not(.is-link):not(.is-text):hover,
+.el-button--warning:not(.is-plain):not(.is-link):not(.is-text):focus {
+  background: linear-gradient(135deg, #ffd096, #ffb85c);
+  transform: translateY(-1px);
+}
+
+/* ── 标签 / 进度条 / 分页 ── */
+.el-tag {
+  border-radius: 8px;
+  border: none;
+  font-weight: 500;
+}
+.el-progress-bar__outer {
+  border-radius: 8px;
+  background: #f0f4fa;
+}
+.el-progress-bar__inner {
+  border-radius: 8px;
+}
+.el-pagination {
+  --el-pagination-button-bg-color: transparent;
+  font-weight: 500;
+}
+.el-pagination .el-pager li {
+  border-radius: 8px;
+}
+.el-pagination .el-pager li.is-active {
+  background: linear-gradient(135deg, #6bb8ff, #2196f3);
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(59, 158, 255, 0.35);
+}
+
+/* ── 输入 / 弹窗 / 提示 ── */
+.el-input__wrapper,
+.el-textarea__inner {
+  border-radius: 10px;
+}
+.el-dialog {
+  border-radius: 18px;
+  box-shadow: 0 16px 48px rgba(59, 158, 255, 0.18), 0 8px 24px rgba(255, 126, 179, 0.12);
+}
+.el-message {
+  border-radius: 12px;
+  border: none;
+  box-shadow: 0 8px 24px rgba(59, 158, 255, 0.16);
+}
+.el-message-box {
+  border-radius: 16px;
+}
+.el-empty__description p {
+  color: var(--rt-text-muted);
+}
+
+/* ── 滚动条 ── */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #c4dbf5, #e8d4ef);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #a8cdf2, #ddbfe8);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── 通用页面骨架工具类 ── */
+.rt-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rt-page-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 22px;
+  border-radius: var(--rt-radius-card);
+  background: linear-gradient(135deg, #e8f4ff 0%, #f3eeff 55%, #ffe8f2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--rt-card-shadow);
+}
+.rt-hero-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(59, 158, 255, 0.18);
+}
+.rt-hero-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--rt-text);
+  line-height: 1.3;
+}
+.rt-hero-desc {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--rt-text-secondary);
+}
+.rt-chart-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rt-text);
+}
+.rt-chart-title::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3b9eff, #ff7eb3);
+  box-shadow: 0 0 0 3px rgba(59, 158, 255, 0.15);
+}

@@ -42,7 +42,7 @@ export interface HistoryRes {
     evaluation?: EvaluationSummary & { score: number }
     selfState?: string
     selfComment?: string
-    /** P2-7/P2-10 靶向训练焦点对比（自由训练场次无此字段） */
+    /** P2-7/P2-10 专项练习焦点对比（自由训练场次无此字段） */
     focus?: FocusComparison
   }
 }
@@ -81,9 +81,9 @@ export interface StartSimulationReq {
   personality: string
   /** 练习对象（书友）的 MongoDB contacts id，可选；为空表示纯能力训练 */
   relatedContactId?: string
-  /** P2-7 靶向训练：焦点子技能短名（白名单，非法按自由训练） */
+  /** P2-7 专项练习：焦点子技能短名（白名单，非法按自由训练） */
   focusSubSkill?: string
-  /** P2-7 靶向训练：关联处方任务 id（自动回销用） */
+  /** P2-7 专项练习：关联计划任务 id（自动回销用） */
   prescriptionTaskId?: string
 }
 
@@ -107,7 +107,7 @@ export interface ScoreRes {
   data: {
     score: number
     evaluation: EvaluationSummary
-    /** P2-7 靶向训练焦点对比（自由训练场次无此字段） */
+    /** P2-7 专项练习焦点对比（自由训练场次无此字段） */
     focus?: FocusComparison
   }
 }

@@ -35,9 +35,9 @@ import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * 训练处方服务（P2）—— 能力提升重构的"开处方"环节。
+ * 训练计划服务（P2）—— 能力提升重构的"定计划"环节。
  *
- * <p>职责：处方生成（{@link #generatePrescription}，P2-3）、周切换与自动回销
+ * <p>职责：计划生成（{@link #generatePrescription}，P2-3）、周切换与自动回销
  * （{@link #ensureWeekRollover} / {@link #onSessionScored}，P2-4）、提交点评（P2-5）、
  * 今日推荐（P2-6 侧）。管线：感知用规则（{@link PlanStatsService}），表达用 LLM（单次小调用），
  * 校验兜底全规则（设计文档 §3.3）。
@@ -47,7 +47,7 @@ public class PlanService {
 
     private static final Logger log = LoggerFactory.getLogger(PlanService.class);
 
-    /** 处方生成结果。status: ok | generating | insufficient_data | error */
+    /** 计划生成结果。status: ok | generating | insufficient_data | error */
     public record PrescriptionResult(String status, TrainingPlanDocument plan) {
         public boolean ok() {
             return "ok".equals(status);
@@ -68,9 +68,9 @@ public class PlanService {
         }
     }
 
-    /** 处方生成 Prompt 全文（设计文档施工单 P2-3 卡；{} 为占位符）。 */
+    /** 计划生成 Prompt 全文（设计文档施工单 P2-3 卡；{} 为占位符）。 */
     static final String PRESCRIPTION_PROMPT = """
-            你是社交能力训练系统的训练处方专家。根据以下统计诊断，为用户生成本周训练处方。
+            你是社交能力训练系统的训练计划专家。根据以下统计诊断，为用户生成本周训练计划。
 
             ## 统计诊断（规则引擎输出，可信）
             {statsJson}
@@ -84,7 +84,7 @@ public class PlanService {
 
             ## 生成要求
             输出 3~5 个任务，严格返回 JSON：
-            {"summary":"≤80字，本周主攻什么、为什么（引用统计中的具体分数）",
+            {"summary":"≤80字，本周重点练习什么、为什么（引用统计中的具体分数）",
              "tasks":[{"type":"simulation|realworld|knowledge",
                        "subSkill":"子技能短名，必须出自统计诊断",
                        "title":"≤25字，动词开头",
@@ -93,17 +93,18 @@ public class PlanService {
                        "target":1~3的整数}]}
             硬约束：
             1. 至少 1 个 simulation、至少 1 个 realworld，knowledge 至多 1 个；
-            2. simulation 任务的 subSkill 必须属于本周主攻焦点：{focusSubSkills}；
+            2. simulation 任务的 subSkill 必须属于本周重点子技能：{focusSubSkills}；
             3. 同一子技能最多 2 个任务；
             4. realworld 任务必须是本周内可在线下真实社交中完成、且行为可被自己观察到的；
             5. target 取值：simulation 为 1~2（场次），realworld/knowledge 为 1~3（次数）。
+            6. summary 必须以「本周重点」开头；summary 与任务文案中不要使用「主攻、处方、靶向、喂球」等词。
             只返回 JSON。
             """;
 
     private static final Set<String> TASK_TYPES =
             Set.of(TrainingPlanDocument.TYPE_SIMULATION, TrainingPlanDocument.TYPE_REALWORLD, TrainingPlanDocument.TYPE_KNOWLEDGE);
 
-    /** 单飞锁：处方生成同一时刻至多一个在途（防懒触发并发重复生成，勘误外的实现细节）。 */
+    /** 单飞锁：计划生成同一时刻至多一个在途（防懒触发并发重复生成，勘误外的实现细节）。 */
     final ReentrantLock genLock = new ReentrantLock();
 
     private final TrainingPlanRepository planRepo;
@@ -135,7 +136,7 @@ public class PlanService {
         return chatClient.prompt().user(prompt).call().content();
     }
 
-    // ════════════════════════════ P2-3 处方生成 ════════════════════════════
+    // ════════════════════════════ P2-3 计划生成 ════════════════════════════
 
     public PrescriptionResult generatePrescription(Long userId, String triggeredBy) {
         if (!genLock.tryLock()) {
@@ -163,7 +164,7 @@ public class PlanService {
                 summary = root.path("summary").asText("");
                 root.path("tasks").forEach(t -> llmTasks.add(LlmTask.from(t)));
             } catch (Exception e) {
-                // LLM 失败 → 规则模板兜底（处方仍要生成，红线 2）
+                // LLM 失败 → 规则模板兜底（计划仍要生成，红线 2）
                 log.warn("处方 LLM 生成失败，走规则模板兜底: {}", e.getMessage());
                 summary = fallbackSummary(stats);
             }
@@ -360,7 +361,7 @@ public class PlanService {
     }
 
     private String fallbackSummary(PlanStatsService.PlanStats stats) {
-        StringBuilder sb = new StringBuilder("本周主攻");
+        StringBuilder sb = new StringBuilder("本周重点");
         List<String> names = stats.focusSubSkills().stream()
                 .map(k -> SubSkillConstants.get(k).cnName()).toList();
         sb.append(String.join("、", names)).append("：");
@@ -370,7 +371,7 @@ public class PlanService {
                         .append("场均").append(w.avg()).append("分，低于预期；");
             }
         }
-        sb.append("完成下方训练任务后分数会反映在诊断页。");
+        sb.append("完成下方训练任务后分数会反映在能力分析页。");
         return sb.toString();
     }
 
@@ -413,7 +414,7 @@ public class PlanService {
     static final int MAX_SUBMISSIONS = 3;
 
     /**
-     * 懒周切换（幂等，设计文档 §5.1）：上周 active → 未完成任务 expired → [P3 周报 hook] → 归档 → 生成新周处方。
+     * 懒周切换（幂等，设计文档 §5.1）：上周 active → 未完成任务 expired → [P3 周报 hook] → 归档 → 生成新周计划。
      * 由 /current、/recommendation 等入口调用；与评分事件解耦。
      */
     public void ensureWeekRollover(Long userId) {
@@ -621,11 +622,11 @@ public class PlanService {
 
             ## 本周数据（规则引擎统计，可信）
             任务完成：{tasksDone}/{tasksTotal}（过期 {tasksExpired}）
-            评分训练场次：{sessionsScored}（其中靶向 {focusSessions} 场）
+            评分训练场次：{sessionsScored}（其中专项练习 {focusSessions} 场）
             真实任务提交：{submissions} 次（通过 {submissionsAccepted} 次）
             子技能变化（本周 vs 上周，正数为进步）：{deltas}
             本周高光时刻：{highlights}
-            本周处方诊断：{diagnosisSummary}
+            本周计划要点：{diagnosisSummary}
 
             ## 输出要求
             严格返回 JSON：
@@ -836,7 +837,7 @@ public class PlanService {
                 + " 场。" + up + "。下周保持训练节奏，把打卡复盘写具体。";
     }
 
-    /** LLM 草稿任务复用处方校验器（结构约束一致）。 */
+    /** LLM 草稿任务复用计划校验器（结构约束一致）。 */
     private com.backend.document.WeeklyReportDocument.NextWeekDraft parseDraft(
             JsonNode node, List<ConversationDocument> scored) {
         if (node == null || node.isMissingNode() || node.isNull()) {
@@ -879,7 +880,7 @@ public class PlanService {
         }
     }
 
-    /** 重新生成下周草稿（复用处方 prompt + 最新 stats）；成功后 adopted 清除。 */
+    /** 重新生成下周草稿（复用计划 prompt + 最新 stats）；成功后 adopted 清除。 */
     public PrescriptionResult refreshDraft(Long userId, String weekKey) {
         if (!genLock.tryLock()) {
             return new PrescriptionResult("generating", null);
@@ -925,7 +926,7 @@ public class PlanService {
         }
     }
 
-    /** 采纳态周切换：用上周报告的 adoptedDraft 直接实例化新处方（返回是否成功）。 */
+    /** 采纳态周切换：用上周报告的 adoptedDraft 直接实例化新计划（返回是否成功）。 */
     private boolean instantiateAdoptedDraft(Long userId, String archivedWeekKey) {
         try {
             var rep = weeklyReportRepo.findFirstByUserIdAndWeekKey(userId, archivedWeekKey).orElse(null);
@@ -1008,7 +1009,7 @@ public class PlanService {
     }
 
     /**
-     * 今日推荐训练（设计文档 §4.2）：主攻焦点 → SubSkillConstants 映射表；
+     * 今日推荐训练（设计文档 §4.2）：重点子技能 → SubSkillConstants 映射表；
      * taskId = 该计划中第一个未完成/未过期的同焦点 simulation 任务（无则 null=自由靶向）。
      *
      * @param subSkillOverride 可选：任务卡"去训练"按指定子技能取映射行（映射表唯一源仍在后端）

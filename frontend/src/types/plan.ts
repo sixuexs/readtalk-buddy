@@ -1,5 +1,5 @@
 /**
- * 训练处方（/api/plan）类型契约（P2-8）。
+ * 训练计划（/api/plan）类型契约（P2-8）。
  * 与设计文档 §3/§7 及后端 TrainingPlanDocument 一一对应，字段冻结。
  */
 

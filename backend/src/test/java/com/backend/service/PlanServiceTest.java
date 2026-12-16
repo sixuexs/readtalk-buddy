@@ -434,7 +434,7 @@ class PlanServiceTest {
         assertNotNull(rec);
         assertEquals("emotion_naming", rec.get("subSkill"));
         assertEquals("情绪命名", rec.get("cnName"));
-        assertEquals("日常闲聊", rec.get("theme"));
+        assertEquals("茶歇闲聊", rec.get("theme"));
         assertEquals("不善交际慢热", rec.get("personality"));
         assertEquals("t1", rec.get("taskId"));
     }

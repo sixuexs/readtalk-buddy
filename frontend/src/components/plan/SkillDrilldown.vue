@@ -50,14 +50,14 @@
     <!-- 证据卡区 -->
     <view v-if="selectedSub" class="evidence-zone">
       <view class="evidence-title-row">
-        <text class="evidence-title">「{{ subSkillCn(selectedSub) }}」的历史证据</text>
+        <text class="evidence-title">「{{ subSkillCn(selectedSub) }}」的历史表现记录</text>
         <text class="evidence-close" @tap="selectedSub = ''">收起 ✕</text>
       </view>
       <view v-if="evLoading" class="ev-state">
-        <text class="ev-state-text">加载证据…</text>
+        <text class="ev-state-text">加载记录…</text>
       </view>
       <view v-else-if="!evidenceList.length" class="ev-state">
-        <text class="ev-state-text">暂无该子技能的证据记录</text>
+        <text class="ev-state-text">暂无该子技能的表现记录</text>
       </view>
       <template v-else>
         <EvidenceCard v-for="(e, i) in evidenceList" :key="i" :item="e" />
@@ -85,7 +85,7 @@ import EvidenceCard from './EvidenceCard.vue'
 import WxCanvas from '@/utils/wx-canvas'
 // #endif
 
-const props = defineProps<{ profile: AbilityProfile }>()
+const props = defineProps<{ profile: AbilityProfile; active: boolean }>()
 
 const instance = getCurrentInstance()
 const uid = instance?.uid ?? Math.floor(Math.random() * 1e6)
@@ -93,6 +93,9 @@ const radarDomId = `drill-radar-${uid}`
 const radarCanvasId = `drill-radar-canvas-${uid}`
 
 let radarChart: echarts.ECharts | null = null
+let chartIniting = false
+/** 小程序 canvas 最近一次生效的 CSS 尺寸（用于隐藏段恢复时对比校正） */
+let miniSize: { w: number; h: number } | null = null
 
 /** 维度 → profile 均值字段 */
 const DIM_FIELD: Record<DimKey, keyof AbilityProfile> = {
@@ -136,7 +139,7 @@ function hasSample(key: string): boolean {
 const insufficientHint = computed(() => {
   const list = dimSubSkills.value
   if (list.length && list.every((s) => !hasSample(s.key))) {
-    return '本维度子技能样本不足，完成更多训练后解锁诊断'
+    return '本维度子技能练习场次还不够，完成更多训练后解锁详细分析'
   }
   return ''
 })
@@ -151,7 +154,7 @@ function selectDim(d: DimKey) {
 function selectSub(key: string) {
   if (!hasSample(key)) {
     const need = MIN_SAMPLES - sample(key)
-    uni.showToast({ title: `样本不足，再练 ${need} 场解锁`, icon: 'none' })
+    uni.showToast({ title: `再练 ${need} 场即可查看分析`, icon: 'none' })
     return
   }
   if (selectedSub.value === key) {
@@ -182,8 +185,8 @@ function buildRadarOption() {
   return {
     radar: {
       indicator: DIM_ORDER.map((d) => ({ name: DIM_LABELS[d], max: 100 })),
-      center: ['50%', '55%'],
-      radius: '62%',
+      center: ['50%', '52%'],
+      radius: '58%',
       axisName: { color: '#5C6B7A', fontSize: 11 },
       splitArea: { areaStyle: { color: ['rgba(59,158,255,0.03)', 'rgba(59,158,255,0.02)'] } },
     },
@@ -213,7 +216,8 @@ async function initH5(): Promise<echarts.ECharts | null> {
 }
 
 // #ifndef H5
-function initMini(): Promise<echarts.ECharts | null> {
+/** 查询小程序 canvas 节点与可见尺寸 */
+function queryMiniCanvas(): Promise<{ node: any; w: number; h: number } | null> {
   return new Promise((resolve) => {
     const proxy = instance?.proxy
     const query = proxy ? uni.createSelectorQuery().in(proxy) : uni.createSelectorQuery()
@@ -222,48 +226,108 @@ function initMini(): Promise<echarts.ECharts | null> {
       .fields({ node: true, size: true }, () => {})
       .exec((res: any) => {
         const info = res?.[0]
-        const canvasNode = info?.node
-        if (!canvasNode) {
+        const node = info?.node
+        if (!node) {
           resolve(null)
           return
         }
-        const dpr = uni.getSystemInfoSync().pixelRatio || 2
-        const w = info.width || 300
-        const h = info.height || 300
-        ;(canvasNode as any).width = w * dpr
-        ;(canvasNode as any).height = h * dpr
-        const ctx = canvasNode.getContext('2d')
-        const wxCanvas = new WxCanvas(ctx, radarCanvasId, true, canvasNode)
-        const chart = echarts.init(wxCanvas as any, null, { width: w, height: h, devicePixelRatio: dpr })
-        wxCanvas.setChart(chart)
-        resolve(chart)
+        resolve({ node, w: info.width || 0, h: info.height || 0 })
       })
   })
 }
+
+async function initMini(): Promise<echarts.ECharts | null> {
+  const info = await queryMiniCanvas()
+  if (!info) return null
+  const dpr = uni.getSystemInfoSync().pixelRatio || 2
+  const w = info.w || 300
+  const h = info.h || 300
+  ;(info.node as any).width = w * dpr
+  ;(info.node as any).height = h * dpr
+  const ctx = info.node.getContext('2d')
+  const wxCanvas = new WxCanvas(ctx, radarCanvasId, true, info.node)
+  const chart = echarts.init(wxCanvas as any, null, { width: w, height: h, devicePixelRatio: dpr })
+  wxCanvas.setChart(chart)
+  miniSize = { w, h }
+  return chart
+}
+
+/** 从隐藏段恢复时重查容器尺寸，必要时重设 canvas 位图并 resize */
+async function resizeMini(): Promise<void> {
+  if (!radarChart) return
+  const info = await queryMiniCanvas()
+  if (!info) return
+  const dpr = uni.getSystemInfoSync().pixelRatio || 2
+  const w = info.w || 300
+  const h = info.h || 300
+  if (!miniSize || miniSize.w !== w || miniSize.h !== h) {
+    ;(info.node as any).width = w * dpr
+    ;(info.node as any).height = h * dpr
+    miniSize = { w, h }
+  }
+  radarChart.resize({ width: w, height: h })
+}
 // #endif
 
-onMounted(async () => {
-  selectedDim.value = weakestDim()
-  await new Promise((r) => setTimeout(r, 120))
-  // #ifdef H5
-  const chart = await initH5()
-  if (chart) {
-    chart.setOption(buildRadarOption())
-    chart.on('click', (p: any) => {
-      const dim = LABEL_TO_DIM[p?.name]
-      if (dim) selectDim(dim)
-    })
-    radarChart = chart
+/** 分段激活时初始化雷达；已存在则校正尺寸后重绘 */
+async function ensureRadar() {
+  await nextTick()
+  if (chartIniting) return
+  if (!radarChart) {
+    chartIniting = true
+    try {
+      let chart: echarts.ECharts | null = null
+      // #ifdef H5
+      chart = await initH5()
+      // #endif
+      // #ifndef H5
+      chart = await initMini()
+      // #endif
+      if (!chart) return
+      chart.setOption(buildRadarOption())
+      // #ifdef H5
+      chart.on('click', (p: any) => {
+        const dim = LABEL_TO_DIM[p?.name]
+        if (dim) selectDim(dim)
+      })
+      // #endif
+      radarChart = chart
+    } finally {
+      chartIniting = false
+    }
+    return
   }
+  // 已存在：从隐藏段恢复时容器尺寸已变，先校正再重绘
+  // #ifdef H5
+  radarChart.resize()
   // #endif
   // #ifndef H5
-  const mini = await initMini()
-  if (mini) {
-    mini.setOption(buildRadarOption())
-    radarChart = mini
-  }
+  await resizeMini()
+  // #endif
+  radarChart.setOption(buildRadarOption(), true)
+}
+
+// #ifdef H5
+function handleWindowResize() {
+  radarChart?.resize()
+}
+// #endif
+
+onMounted(() => {
+  selectedDim.value = weakestDim()
+  // #ifdef H5
+  window.addEventListener('resize', handleWindowResize)
   // #endif
 })
+
+// 首次 active=true 时才建图（此时容器可见，尺寸真实）；此后每次恢复可见都校正尺寸
+watch(
+  () => props.active,
+  (active) => {
+    if (active) ensureRadar()
+  },
+  { immediate: true },
+)
 
 // profile 刷新（onShow 重拉）后同步雷达
 watch(
@@ -274,6 +338,9 @@ watch(
 )
 
 onUnmounted(() => {
+  // #ifdef H5
+  window.removeEventListener('resize', handleWindowResize)
+  // #endif
   radarChart?.dispose()
   radarChart = null
 })
@@ -286,7 +353,7 @@ onUnmounted(() => {
 }
 .drill-radar-wrap {
   width: 100%;
-  height: 420rpx;
+  height: 500rpx;
   position: relative;
   overflow: hidden;
 }

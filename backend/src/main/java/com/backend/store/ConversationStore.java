@@ -135,7 +135,7 @@ public class ConversationStore {
     }
 
     /**
-     * P2-7 靶向训练：会话创建后挂接焦点字段（子技能 / 基线 / 处方任务 id）。
+     * P2-7 专项练习：会话创建后挂接焦点字段（子技能 / 基线 / 计划任务 id）。
      */
     public void attachFocus(String sessionId, String focusSubSkill, Integer focusBaseline, String prescriptionTaskId) {
         repo.findById(sessionId).ifPresent(doc -> {

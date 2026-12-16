@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 周报（P3-1，设计文档 §5.2）—— 周切换时对已归档处方的规则快照 + LLM 摘要 + 下周草稿。
+ * 周报（P3-1，设计文档 §5.2）—— 周切换时对已归档计划的规则快照 + LLM 摘要 + 下周草稿。
  * 同一 userId + weekKey 至多一份（幂等）。
  */
 @Document("weekly_reports")
@@ -34,7 +34,7 @@ public class WeeklyReportDocument {
     private List<Highlight> highlights = new ArrayList<>();
 
     private String aiSummary;
-    /** LLM 产出的下周处方草稿（adopt 后冻结为 adoptedDraft） */
+    /** LLM 产出的下周计划草稿（adopt 后冻结为 adoptedDraft） */
     private NextWeekDraft nextWeekDraft;
     private Boolean adopted = false;
     /** 勘误 #4：adopt 时冻结的草稿快照，周切换据此实例化 */
@@ -64,7 +64,7 @@ public class WeeklyReportDocument {
         private String quote;
     }
 
-    /** 下周草稿：结构与处方 diagnosis/tasks 一致（tasks 已过校验器）。 */
+    /** 下周草稿：结构与计划 diagnosis/tasks 一致（tasks 已过校验器）。 */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

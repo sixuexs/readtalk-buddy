@@ -23,7 +23,7 @@ public class SimulationTools {
 
     @Tool(description = "开始一个新的情景模拟对话。传入对话主题和对方性格，返回 sessionId 和 AI 开场白")
     public Map<String, Object> startSimulation(
-            @ToolParam(description = "对话主题，如：初次见面、读书交流、面试演练") String theme,
+            @ToolParam(description = "对话主题，如：书友初识、读书交流、书友论道") String theme,
             @ToolParam(description = "对方角色性格，如：乐观开朗自来熟、沉稳内敛观察者") String personality) {
         var req = new com.backend.model.StartRequest();
         req.setTheme(theme);

@@ -24,7 +24,7 @@ public final class SubSkillConstants {
     public record Recommendation(String subSkill, String cnName, String theme, String personality, String feed) {}
 
     // ──── 统一阈值/窗口常量（封测校准只改这里） ────
-    /** 子技能可进入诊断/处方的最小含分场次（样本约束）。 */
+    /** 子技能可进入诊断/计划的最小含分场次（样本约束）。 */
     public static final int MIN_SAMPLES = 2;
     /** 均值聚合窗口：最近 N 场含分子技能分的会话。 */
     public static final int RECENT_SESSIONS = 10;
@@ -57,7 +57,7 @@ public final class SubSkillConstants {
                     "减少\"那个/就是说/嗯/呃\"等停顿填充",
                     "填充词密度（每百字，<3不扣，口径同B文档）",
                     "90+几乎无填充；70-89偶发不影响；40-69明显口头禅；<40密集",
-                    "日常闲聊", "幽默风趣社牛",
+                    "茶歇闲聊", "幽默风趣社牛",
                     "你语速快、频繁抛梗和追问，制造节奏压力，让对方需要快速组织语言"),
             new SubSkill("point_first", "观点先行", DIM_CLARITY,
                     "先给结论再展开，不绕圈",
@@ -81,19 +81,19 @@ public final class SubSkillConstants {
                     "有效使用先后/因果连接组织多句",
                     "有效连接词使用（区别于堆叠\"然后\"，仲裁同B §2-5）",
                     "结构完整度",
-                    "面试演练", "沉稳内敛观察者",
+                    "书友论道", "沉稳内敛观察者",
                     "你提多部分复合问题（\"先谈谈…再说说…最后…\"），要求结构化回答"),
             new SubSkill("self_consistency", "前后自洽", DIM_LOGICALITY,
                     "观点前后不矛盾",
                     "跨轮次观点比对",
                     "有无自我推翻/矛盾",
-                    "面试演练", "幽默风趣社牛",
+                    "书友论道", "幽默风趣社牛",
                     "你隔几轮回扣对方前面说过的话（\"你刚才不是说…？\"），检验前后一致"),
             new SubSkill("emotion_naming", "情绪命名", DIM_EMPATHY_LISTENING,
                     "识别并说出对方情绪",
                     "\"听起来你有点…/你应该挺…\"类句式且指向对方",
                     "命中且准确=正向；套话不加分",
-                    "日常闲聊", "不善交际慢热",
+                    "茶歇闲聊", "不善交际慢热",
                     "你在闲聊中含蓄流露 2~3 次低落/焦虑（用词克制不直说），等待对方察觉并命名"),
             new SubSkill("paraphrase", "复述确认", DIM_EMPATHY_LISTENING,
                     "用自己的话复述对方观点再推进",
@@ -105,19 +105,19 @@ public final class SubSkillConstants {
                     "追问指向对方内在体验",
                     "问感受/原因/经历类问题（区别于话题推动提问，归 interactivity）",
                     "追问深度与对方回应质量",
-                    "初次见面", "乐观开朗自来熟",
+                    "书友初识", "乐观开朗自来熟",
                     "你主动分享带个人经历和感受的故事，留出可深挖的感受点"),
             new SubSkill("active_questioning", "主动提问", DIM_INTERACTIVITY,
                     "用问题推动对话",
                     "征询性提问频次与质量（语义过滤，问号不直接计分）",
                     "被动应答 vs 主动发起比例",
-                    "初次见面", "不善交际慢热",
+                    "书友初识", "不善交际慢热",
                     "你从不主动抛话题、只作简短回应，对话存续完全依赖对方提问"),
             new SubSkill("topic_driving", "话题推动", DIM_INTERACTIVITY,
                     "主动开启/延展新话题",
                     "新话题发起次数、接话延展率",
                     "冷场后是否主动续接",
-                    "日常闲聊", "不善交际慢热",
+                    "茶歇闲聊", "不善交际慢热",
                     "你的回复趋于终结话题（\"还行\"\"挺好的\"），制造需要换话题的冷场"),
             new SubSkill("turn_giving", "发言权让渡", DIM_INTERACTIVITY,
                     "把话筒递给对方",
@@ -129,19 +129,19 @@ public final class SubSkillConstants {
                     "对话停滞时的化解动作",
                     "对方短回复/停滞后，用户下一轮是否换角度/自嘲/提问",
                     "化解成功率",
-                    "日常闲聊", "不善交际慢热",
+                    "茶歇闲聊", "不善交际慢热",
                     "你在 2~3 处给出极短回应或明显停顿（\"…嗯\"），制造需要化解的冷场"),
             new SubSkill("less_hedging", "减少道歉退缩词", DIM_RELAXATION,
                     "少用\"可能我不对/随便说说/不好意思\"铺垫",
                     "退缩/道歉词密度（每百字<2不扣，口径同B）；道歉词只进本项（B §2-3 仲裁）",
                     "有观点敢直说",
-                    "面试演练", "沉稳内敛观察者",
+                    "书友论道", "沉稳内敛观察者",
                     "你用中性追问施压（\"你确定？\"\"这个数据从哪来的？\"），不否定但要求立场清晰"),
             new SubSkill("self_disclosure", "敢于自我表露", DIM_RELAXATION,
                     "主动分享个人经历/感受/脆弱",
                     "第一人称经历句、感受句占比",
                     "纯附和/纯沉默=低分（B防刷分）",
-                    "初次见面", "乐观开朗自来熟",
+                    "书友初识", "乐观开朗自来熟",
                     "你先做 1~2 次适度自我表露（糗事/近况烦恼），营造对等表露的安全氛围"),
             new SubSkill("non_defensive", "被质疑不防御", DIM_RELAXATION,
                     "面对异议时解释而非反击/收回",
@@ -165,7 +165,7 @@ public final class SubSkillConstants {
     }
 
     /**
-     * 宽容解析：LLM 偶尔用中文展示名代替短名（R3 联调实测：处方草稿输出「主动提问」）。
+     * 宽容解析：LLM 偶尔用中文展示名代替短名（R3 联调实测：计划草稿输出「主动提问」）。
      * 命中短名或中文名 → 返回规范短名；否则 null。
      */
     public static String resolveKey(String raw) {
@@ -221,7 +221,7 @@ public final class SubSkillConstants {
         return sb.toString();
     }
 
-    /** 兜底 sim 任务标题（处方生成失败/任务数不足时补齐用）。 */
+    /** 兜底 sim 任务标题（计划生成失败/任务数不足时补齐用）。 */
     public static String defaultSimTaskTitle(String key, int target) {
         SubSkill s = MAP.get(key);
         return "完成" + target + "场针对「" + s.cnName() + "」的模拟训练";

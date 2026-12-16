@@ -69,6 +69,21 @@ public class RelationGraphService {
 
     // ==================== 2. 预警分类 ====================
 
+    /**
+     * 单联系人预警分类（后台管理复用同一套 DECAY/STAGNATION 规则）；无预警返回 null。
+     * 冷却期内仍返回，但带 dismissed=true。
+     */
+    public Map<String, Object> warningFor(ContactDocument contact) {
+        Set<String> decayNames = new HashSet<>();
+        Map<String, Object> check = warningService.checkAllContacts();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> mongoWarnings = (List<Map<String, Object>>) check.get("warnings");
+        for (Map<String, Object> w : mongoWarnings) {
+            decayNames.add((String) w.get("name"));
+        }
+        return classifyWarning(contact, decayNames);
+    }
+
     private List<Map<String, Object>> buildWarnings(List<ContactDocument> contacts) {
         // Mongo 侧疏远预警（已按 suppressWarning/recovering 过滤），按姓名索引
         Set<String> decayNames = new HashSet<>();

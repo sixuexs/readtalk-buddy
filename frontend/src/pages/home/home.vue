@@ -1,126 +1,113 @@
 <template>
   <view class="home-page">
-    <view class="home-scroll">
-      <!-- ===== Hero：品牌区 ===== -->
-      <view class="hero">
-        <view class="hero-blob hero-blob--a" />
-        <view class="hero-blob hero-blob--b" />
+    <scroll-view scroll-y class="home-scroll" :show-scrollbar="false">
+      <view class="home-inner">
+        <!-- ===== Hero：品牌区 ===== -->
+        <view class="hero">
+          <view class="hero-blob hero-blob--a" />
+          <view class="hero-blob hero-blob--b" />
 
-        <view class="hero-top">
-          <view class="hero-avatar">
-            <text class="hero-avatar-text">📖</text>
+          <view class="hero-top">
+            <view class="hero-avatar">
+              <text class="hero-avatar-text">📖</text>
+            </view>
+            <view class="hero-greet">
+              <text class="hero-app-name">阅谈智伴：基于多智能体协同的社交能力提升平台</text>
+              <text class="hero-hello">{{ greeting }}</text>
+              <text class="hero-slogan">让每一次真实的交流，都更有分寸</text>
+            </view>
           </view>
-          <view class="hero-greet">
-            <text class="hero-hello">{{ greeting }}</text>
-            <text class="hero-slogan">让每一次真实的交流，都更有分寸</text>
+
+          <view class="hero-stats">
+            <view class="hero-stat">
+              <text class="hero-stat-num">{{ scoreText }}</text>
+              <text class="hero-stat-label">综合分</text>
+            </view>
+            <view class="hero-divider" />
+            <view class="hero-stat">
+              <text class="hero-stat-num">{{ sessionsText }}</text>
+              <text class="hero-stat-label">已练场次</text>
+            </view>
+            <view class="hero-divider" />
+            <view class="hero-stat">
+              <text class="hero-stat-num">{{ planBadge || '—' }}</text>
+              <text class="hero-stat-label">本周任务</text>
+            </view>
           </view>
         </view>
 
-        <view class="hero-stats">
-          <view class="hero-stat">
-            <text class="hero-stat-num">{{ scoreText }}</text>
-            <text class="hero-stat-label">综合分</text>
+        <!-- ===== 能力雷达 ===== -->
+        <view class="section-card section-card--radar">
+          <view class="section-head">
+            <view class="section-title-wrap">
+              <view class="title-dot title-dot--blue" />
+              <text class="section-title">能力雷达</text>
+            </view>
+            <text class="section-hint">五维能力</text>
           </view>
-          <view class="hero-divider" />
-          <view class="hero-stat">
-            <text class="hero-stat-num">{{ sessionsText }}</text>
-            <text class="hero-stat-label">已练场次</text>
-          </view>
-          <view class="hero-divider" />
-          <view class="hero-stat">
-            <text class="hero-stat-num">{{ planBadge || '—' }}</text>
-            <text class="hero-stat-label">本周任务</text>
+          <view class="radar-body">
+            <view class="chart-wrap chart-wrap--radar">
+              <!-- #ifdef H5 -->
+              <view :id="radarDomId" class="chart-surface" />
+              <!-- #endif -->
+              <!-- #ifndef H5 -->
+              <canvas :id="radarCanvasId" type="2d" class="chart-surface" />
+              <!-- #endif -->
+            </view>
+            <view class="radar-list">
+              <view v-for="(ind, i) in RADAR_INDICATORS" :key="ind.key" class="radar-item">
+                <view class="radar-item-top">
+                  <text class="radar-item-name">{{ ind.name }}</text>
+                  <text class="radar-item-num">{{ radarRounded[i] }}</text>
+                </view>
+                <view class="radar-bar">
+                  <view class="radar-bar__fill" :style="{ width: (radarValues[i] ?? 0) + '%' }" />
+                </view>
+              </view>
+            </view>
           </view>
         </view>
-      </view>
 
-      <!-- ===== 能力雷达 ===== -->
-      <view class="section-card section-card--radar">
-        <view class="section-head">
-          <view class="section-title-wrap">
-            <view class="title-dot title-dot--blue" />
-            <text class="section-title">能力雷达</text>
+        <!-- ===== 趋势变化 ===== -->
+        <view class="section-card">
+          <view class="section-head">
+            <view class="section-title-wrap">
+              <view class="title-dot title-dot--mint" />
+              <text class="section-title">趋势变化</text>
+            </view>
+            <text class="section-hint">综合分走势</text>
           </view>
-          <text class="section-hint">五维能力</text>
-        </view>
-        <view class="radar-body">
-          <view class="chart-wrap chart-wrap--radar">
+          <view class="chart-wrap chart-wrap--line">
             <!-- #ifdef H5 -->
-            <view :id="radarDomId" class="chart-surface" />
+            <view :id="lineDomId" class="chart-surface" />
             <!-- #endif -->
             <!-- #ifndef H5 -->
-            <canvas
-              :id="radarCanvasId"
-              type="2d"
-              class="chart-surface"
-            />
+            <canvas :id="lineCanvasId" type="2d" class="chart-surface" />
             <!-- #endif -->
           </view>
-          <view class="radar-list">
-            <view v-for="(ind, i) in RADAR_INDICATORS" :key="ind.key" class="radar-item">
-              <view class="radar-item-top">
-                <text class="radar-item-name">{{ ind.name }}</text>
-                <text class="radar-item-num">{{ radarRounded[i] }}</text>
+        </view>
+
+        <!-- ===== 快捷功能 ===== -->
+        <view class="section-card section-card--features">
+          <view class="section-head">
+            <view class="section-title-wrap">
+              <view class="title-dot title-dot--pink" />
+              <text class="section-title">快捷功能</text>
+            </view>
+            <text class="section-hint">一键直达</text>
+          </view>
+          <view class="feature-grid">
+            <view v-for="item in featureItems" :key="item.key" class="feature-item" @click="item.action">
+              <view class="feature-icon-wrap" :style="{ background: item.bgColor, boxShadow: item.shadowColor }">
+                <text class="feature-icon-text">{{ item.iconText }}</text>
               </view>
-              <view class="radar-bar">
-                <view class="radar-bar__fill" :style="{ width: (radarValues[i] ?? 0) + '%' }" />
-              </view>
+              <text class="feature-label">{{ item.label }}</text>
+              <text v-if="item.subtitle" class="feature-subtitle">{{ item.subtitle }}</text>
             </view>
           </view>
         </view>
       </view>
-
-      <!-- ===== 趋势变化 ===== -->
-      <view class="section-card">
-        <view class="section-head">
-          <view class="section-title-wrap">
-            <view class="title-dot title-dot--mint" />
-            <text class="section-title">趋势变化</text>
-          </view>
-          <text class="section-hint">综合分走势</text>
-        </view>
-        <view class="chart-wrap chart-wrap--line">
-          <!-- #ifdef H5 -->
-          <view :id="lineDomId" class="chart-surface" />
-          <!-- #endif -->
-          <!-- #ifndef H5 -->
-          <canvas
-            :id="lineCanvasId"
-            type="2d"
-            class="chart-surface"
-          />
-          <!-- #endif -->
-        </view>
-      </view>
-
-      <!-- ===== 快捷功能 ===== -->
-      <view class="section-card section-card--features">
-        <view class="section-head">
-          <view class="section-title-wrap">
-            <view class="title-dot title-dot--pink" />
-            <text class="section-title">快捷功能</text>
-          </view>
-          <text class="section-hint">一键直达</text>
-        </view>
-        <view class="feature-grid">
-          <view
-            v-for="item in featureItems"
-            :key="item.key"
-            class="feature-item"
-            @click="item.action"
-          >
-            <view
-              class="feature-icon-wrap"
-              :style="{ background: item.bgColor, boxShadow: item.shadowColor }"
-            >
-              <text class="feature-icon-text">{{ item.iconText }}</text>
-            </view>
-            <text class="feature-label">{{ item.label }}</text>
-            <text v-if="item.subtitle" class="feature-subtitle">{{ item.subtitle }}</text>
-          </view>
-        </view>
-      </view>
-    </view>
+    </scroll-view>
 
     <CustomTabBar />
     <FloatingActionButton />
@@ -203,7 +190,7 @@ interface FeatureItem {
   action: () => void
 }
 
-/** 本周处方任务角标（done/total）；处方不可用时静默隐藏 */
+/** 本周训练任务角标（done/total）；计划不可用时静默隐藏 */
 const planBadge = ref('')
 
 async function loadPlanBadge() {
@@ -438,7 +425,7 @@ function initMiniCanvas(
       : uni.createSelectorQuery()
     query
       .select(`#${canvasId}`)
-      .fields({ node: true, size: true }, () => {})
+      .fields({ node: true, size: true }, () => { })
       .exec((res: any) => {
         const info = res?.[0] as
           | { node?: { getContext: (type: string) => CanvasRenderingContext2D }; width?: number; height?: number }
@@ -451,8 +438,8 @@ function initMiniCanvas(
         const dpr = uni.getSystemInfoSync().pixelRatio || 2
         const w = info.width || 300
         const h = info.height || 300
-        ;(canvasNode as any).width = w * dpr
-        ;(canvasNode as any).height = h * dpr
+          ; (canvasNode as any).width = w * dpr
+          ; (canvasNode as any).height = h * dpr
 
         const ctx = canvasNode.getContext('2d')
         const wxCanvas = new WxCanvas(ctx, canvasId, true, canvasNode)
@@ -547,16 +534,22 @@ onUnmounted(() => {
 .home-scroll {
   flex: 1;
   min-height: 0;
+  width: 100%;
+}
+
+.home-inner {
   display: flex;
   flex-direction: column;
-  padding: 20rpx 24rpx;
-  padding-bottom: 110rpx;
+  min-height: 100%;
   box-sizing: border-box;
-  overflow: hidden;
+  padding: 20rpx 24rpx;
+  padding-bottom: calc(150rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(150rpx + env(safe-area-inset-bottom));
 }
 
 /* ========== Hero ========== */
 .hero {
+  flex-shrink: 0;
   position: relative;
   overflow: hidden;
   border-radius: 24rpx;
@@ -608,6 +601,14 @@ onUnmounted(() => {
 .hero-avatar-text {
   font-size: 38rpx;
   line-height: 1;
+}
+
+.hero-app-name {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  color: #1b1b1f;
 }
 
 .hero-greet {
@@ -668,8 +669,7 @@ onUnmounted(() => {
 
 /* ========== Section Card ========== */
 .section-card {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -682,12 +682,11 @@ onUnmounted(() => {
 }
 
 .section-card--features {
-  flex: 1.25;
-  min-height: 0;
+  flex: 1.25 0 auto;
 }
 
 .section-card--radar {
-  flex: 1.12;
+  flex: 1.12 0 auto;
 }
 
 .section-head {
@@ -712,9 +711,11 @@ onUnmounted(() => {
 .title-dot--blue {
   background: #3b9eff;
 }
+
 .title-dot--mint {
   background: #2ecfa0;
 }
+
 .title-dot--pink {
   background: #ff7eb3;
 }
@@ -737,7 +738,9 @@ onUnmounted(() => {
   min-height: 0;
   width: 100%;
   position: relative;
+  /* #ifdef H5 */
   overflow: hidden;
+  /* #endif */
   box-sizing: border-box;
 }
 
@@ -745,22 +748,33 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   display: block;
-  position: relative;
-  z-index: 0;
 }
 
 /* ========== Radar + 五维分数条 ========== */
 .radar-body {
   flex: 1;
-  min-height: 0;
+  min-height: 320rpx;
   display: flex;
   align-items: stretch;
   gap: 6rpx;
+  /* #ifndef H5 */
+  flex: none;
+  height: 320rpx;
+  /* #endif */
 }
 
 .chart-wrap--radar {
   flex: 1;
   min-width: 0;
+  min-height: 320rpx;
+}
+
+.chart-wrap--line {
+  min-height: 300rpx;
+  /* #ifndef H5 */
+  flex: none;
+  height: 300rpx;
+  /* #endif */
 }
 
 .radar-list {
@@ -808,8 +822,6 @@ onUnmounted(() => {
 
 /* ========== Feature Grid (2×3) ========== */
 .feature-grid {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-wrap: wrap;
   margin: -6rpx;
@@ -819,8 +831,8 @@ onUnmounted(() => {
   width: calc(50% - 12rpx);
   margin: 6rpx;
   padding: 12rpx 8rpx;
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 0 auto;
+  min-height: 150rpx;
   border-radius: 18rpx;
   background: #fcfdff;
   border: 2rpx solid #f2f6fb;

@@ -54,11 +54,13 @@ function cellLevelText(key: string): string {
 }
 .badge-cell {
   width: calc(25% - 9rpx);
+  min-height: 150rpx;
   box-sizing: border-box;
   border-radius: 14rpx;
   padding: 16rpx 6rpx;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: center;
   gap: 6rpx;
 }

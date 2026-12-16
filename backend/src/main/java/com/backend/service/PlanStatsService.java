@@ -15,15 +15,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 处方规则聚合层（P2-2，设计文档 §3.3①）：感知用规则、纯函数、零 LLM。
- * 输入已评分会话（时间倒序，与 findAllByOrderByCreatedAtDesc 一致），输出统计与主攻焦点。
+ * 计划规则聚合层（P2-2，设计文档 §3.3①）：感知用规则、纯函数、零 LLM。
+ * 输入已评分会话（时间倒序，与 findAllByOrderByCreatedAtDesc 一致），输出统计与重点子技能。
  */
 @Service
 public class PlanStatsService {
 
     /** 情景模拟主题清单（与 SimulationService.getConfig() 一致；避免循环依赖在此冗余一份）。 */
     public static final List<String> SIM_THEMES =
-            List.of("初次见面", "读书交流", "读后感分享", "面试演练", "日常闲聊");
+            List.of("书友初识", "读书交流", "读后感分享", "书友论道", "茶歇闲聊");
 
     public record Weakest(String subSkill, int avg, int samples) {}
 

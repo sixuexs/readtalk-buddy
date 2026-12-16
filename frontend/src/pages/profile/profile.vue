@@ -39,6 +39,7 @@ import { reactive, computed, onMounted } from 'vue'
 import CustomTabBar from '@/components/CustomTabBar.vue'
 import FloatingActionButton from '@/components/FloatingActionButton.vue'
 import { getUserProfile } from '@/api/user'
+import { getAuthUser, clearAuthUser } from '@/utils/auth'
 
 // 名片页 emoji 头像的配色（与 namecard.vue 保持一致）
 const AVATAR_EMOJIS = [
@@ -53,10 +54,11 @@ const AVATAR_BG = [
   '#86EFAC', '#93C5FD',
 ]
 
-// 用户信息：从用户画像加载（未保存过名片时用默认值）
+// 用户信息：优先用登录态昵称，再由用户画像覆盖（未保存过名片时用默认值）
+const authUser = getAuthUser()
 const userInfo = reactive({
-  avatar: '',
-  name: '用户名',
+  avatar: authUser?.avatar || '',
+  name: authUser?.nickname || '用户名',
 })
 
 const avatarBgColor = computed(() => {
@@ -115,7 +117,11 @@ function handleMenuClick(item: { title: string; key: string }) {
       content: '确定要退出登录吗？',
       success: (res) => {
         if (res.confirm) {
+          clearAuthUser()
           uni.showToast({ title: '已退出', icon: 'none' })
+          setTimeout(() => {
+            uni.reLaunch({ url: '/pages/login/login' })
+          }, 300)
         }
       },
     })

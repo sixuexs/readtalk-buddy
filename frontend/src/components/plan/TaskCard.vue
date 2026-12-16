@@ -42,8 +42,8 @@
     </view>
 
     <view v-if="whyOpen" class="task-why-body">
-      <view v-if="whyLoading" class="task-why-loading"><text class="task-why-text">加载证据…</text></view>
-      <view v-else-if="!whyItems.length" class="task-why-loading"><text class="task-why-text">暂无关联证据</text></view>
+      <view v-if="whyLoading" class="task-why-loading"><text class="task-why-text">加载记录…</text></view>
+      <view v-else-if="!whyItems.length" class="task-why-loading"><text class="task-why-text">暂无关联记录</text></view>
       <view v-for="(w, i) in whyItems" :key="i" class="task-why-item">
         <text class="task-why-quote">“{{ w.quote }}”</text>
         <text v-if="w.issue" class="task-why-issue">{{ w.issue }}</text>
@@ -189,6 +189,8 @@ async function toggleWhy() {
   display: flex;
   align-items: center;
   gap: 16rpx;
+  flex-wrap: wrap;
+  row-gap: 12rpx;
   margin-top: 16rpx;
 }
 .task-btn {

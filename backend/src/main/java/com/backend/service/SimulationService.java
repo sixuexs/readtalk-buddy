@@ -1,8 +1,11 @@
 package com.backend.service;
 
 import com.backend.agent.AgentEvent;
+import com.backend.constant.SimulationDefaults;
 import com.backend.document.ConversationDocument;
+import com.backend.document.SimulationConfigDocument;
 import com.backend.model.*;
+import com.backend.repository.SimulationConfigRepository;
 import com.backend.store.ConversationStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,26 +31,56 @@ public class SimulationService {
     private final com.backend.repository.ContactRepository contactRepo;
     private final com.backend.repository.ConversationRepository conversationRepo;
     private final IntimacyService intimacyService;
+    private final SimulationConfigRepository simulationConfigRepo;
 
     public SimulationService(ChatClient.Builder chatClientBuilder, ConversationStore store,
                              ApplicationEventPublisher eventPublisher,
                              com.backend.repository.ContactRepository contactRepo,
                              com.backend.repository.ConversationRepository conversationRepo,
-                             IntimacyService intimacyService) {
+                             IntimacyService intimacyService,
+                             SimulationConfigRepository simulationConfigRepo) {
         this.chatClient = chatClientBuilder.build();
         this.store = store;
         this.eventPublisher = eventPublisher;
         this.contactRepo = contactRepo;
         this.conversationRepo = conversationRepo;
         this.intimacyService = intimacyService;
+        this.simulationConfigRepo = simulationConfigRepo;
     }
 
-    // 获取可用配置
+    // 获取可用配置：优先读后台可编辑的 simulation_config；缺失/异常/全禁用时回退默认值。
+    // 返回契约不变：SimulationConfig{themes:List<String>, personalities:List<String>}。
     public SimulationConfig getConfig() {
         SimulationConfig config = new SimulationConfig();
-        config.setThemes(List.of("初次见面", "读书交流", "读后感分享", "面试演练", "日常闲聊"));
-        config.setPersonalities(List.of("乐观开朗自来熟", "不善交际慢热", "幽默风趣社牛", "沉稳内敛观察者"));
+        config.setThemes(SimulationDefaults.THEMES);
+        config.setPersonalities(SimulationDefaults.PERSONALITIES);
+        try {
+            simulationConfigRepo.findById(SimulationConfigDocument.DEFAULT_ID).ifPresent(doc -> {
+                List<String> themes = enabledNames(doc.getThemes());
+                List<String> personalities = enabledNames(doc.getPersonalities());
+                if (!themes.isEmpty()) {
+                    config.setThemes(themes);
+                }
+                if (!personalities.isEmpty()) {
+                    config.setPersonalities(personalities);
+                }
+            });
+        } catch (Exception e) {
+            log.warn("getConfig: 读取 simulation_config 失败，回退默认选项: {}", e.getMessage());
+        }
         return config;
+    }
+
+    /** 配置项 → 启用项名称列表（按 sort 升序；空白名过滤）。 */
+    private static List<String> enabledNames(List<SimulationConfigDocument.ConfigItem> items) {
+        if (items == null || items.isEmpty()) {
+            return List.of();
+        }
+        return items.stream()
+                .filter(i -> i != null && i.isEnabled() && i.getName() != null && !i.getName().isBlank())
+                .sorted(Comparator.comparingInt(SimulationConfigDocument.ConfigItem::getSort))
+                .map(SimulationConfigDocument.ConfigItem::getName)
+                .toList();
     }
 
     // 获取场景信息
@@ -62,7 +95,7 @@ public class SimulationService {
     // 开始模拟：构建 system prompt，调用 AI 获取开场白，持久化会话
     public Map<String, Object> startSimulation(StartRequest req) {
         String sessionId = UUID.randomUUID().toString();
-        // P2-7 靶向训练：焦点校验 → 基线计算 → systemPrompt 注入教练段
+        // P2-7 专项练习：焦点校验 → 基线计算 → systemPrompt 注入教练段
         String focusSubSkill = normalizeFocus(req.getFocusSubSkill());
         Integer focusBaseline = focusSubSkill == null ? null : computeFocusBaseline(focusSubSkill);
         String systemPrompt = buildSystemPrompt(req.getTheme(), req.getPersonality(), focusSubSkill);
@@ -162,7 +195,7 @@ public class SimulationService {
             data.put("selfState", review.selfState());
             data.put("selfComment", review.selfComment());
         });
-        // P2-10 附带靶向焦点对比（重访复盘页也可展示）
+        // P2-10 附带专项练习焦点对比（重访复盘页也可展示）
         store.findConversation(sessionId)
                 .filter(doc -> doc.getFocusSubSkill() != null)
                 .ifPresent(doc -> {
@@ -242,7 +275,7 @@ public class SimulationService {
         response.put("score", outcome.score());
         response.put("evaluation", outcome.evaluation());
 
-        // P2-7 焦点对比：仅靶向训练场次透出（baseline 缺失/无分时字段为 null，前端容错）
+        // P2-7 焦点对比：仅专项练习场次透出（baseline 缺失/无分时字段为 null，前端容错）
         conversationRepo.findById(sessionId)
                 .filter(doc -> doc.getFocusSubSkill() != null)
                 .ifPresent(doc -> response.put("focus", buildFocus(doc, outcome.evaluation())));
@@ -446,7 +479,7 @@ public class SimulationService {
         return scorePrompt;
     }
 
-    /** 焦点对比卡片数据（P2-7 靶向训练）。 */
+    /** 焦点对比卡片数据（P2-7 专项练习）。 */
     private Map<String, Object> buildFocus(ConversationDocument doc, ConversationDocument.Evaluation evaluation) {
         String fk = doc.getFocusSubSkill();
         Integer cur = evaluation.getSubScores() == null ? null : evaluation.getSubScores().get(fk);
@@ -464,7 +497,7 @@ public class SimulationService {
     /** 评分产出（总分 + 明细），不落库、不发事件。 */
     public record ScoringOutcome(int score, ConversationDocument.Evaluation evaluation) {}
 
-    // 根据主题和性格构建角色 system prompt（P2-7：带靶向焦点时追加教练段）
+    // 根据主题和性格构建角色 system prompt（P2-7：带专项练习焦点时追加教练段）
     private String buildSystemPrompt(String theme, String personality) {
         return buildSystemPrompt(theme, personality, null);
     }
@@ -493,9 +526,9 @@ public class SimulationService {
 
                 【本场训练焦点】用户正在刻意练习「%s」（%s）。
                 你的配合要求：
-                1. 在对话中自然制造 2~3 次该行为的练习机会，喂球方式：%s；
+                1. 在对话中自然制造 2~3 次该行为的练习机会，练习机会创设方式：%s；
                 2. 若进行约 6 轮后用户始终未出现该行为，可轻微引导一次（如流露更明显的情绪、直接询问看法），但绝不点破"你在练习"；
-                3. 保持你的性格设定不变，喂球必须贴合人设、不出戏。
+                3. 保持你的性格设定不变，练习机会必须贴合人设、不出戏。
                 """, s.cnName(), s.definition(), s.feed());
     }
 

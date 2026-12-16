@@ -62,6 +62,37 @@ public class IntimacyService {
     }
 
     /**
+     * 四分量明细（后台管理展示用）：归一化分量 + 权重 + 加权得分（百分制）+ 最终分。
+     * 复用与 calculateIntimacy 完全相同的分量计算，保证口径一致。
+     */
+    public IntimacyBreakdown breakdown(String contactId) {
+        ContactDocument contact = contactRepo.findById(contactId)
+                .orElseThrow(() -> new java.util.NoSuchElementException("联系人不存在: " + contactId));
+        double ttl = ttlComponent(contact);
+        double frequency = frequencyComponent(contact);
+        DepthQualityResult dq = loadDepthQuality(contactId);
+        double raw = 100.0 * (ttl * IntimacyConstants.W_TTL
+                           + frequency * IntimacyConstants.W_FREQ
+                           + dq.depth() * IntimacyConstants.W_DEPTH
+                           + dq.quality() * IntimacyConstants.W_QUALITY);
+        int score = Math.max(IntimacyConstants.FLOOR, Math.min(100, (int) Math.round(raw)));
+        return new IntimacyBreakdown(ttl, frequency, dq.depth(), dq.quality(),
+                IntimacyConstants.W_TTL, IntimacyConstants.W_FREQ,
+                IntimacyConstants.W_DEPTH, IntimacyConstants.W_QUALITY,
+                100.0 * ttl * IntimacyConstants.W_TTL,
+                100.0 * frequency * IntimacyConstants.W_FREQ,
+                100.0 * dq.depth() * IntimacyConstants.W_DEPTH,
+                100.0 * dq.quality() * IntimacyConstants.W_QUALITY,
+                score);
+    }
+
+    /** 四分量明细结果：分量归一化值 [0,1]、权重、加权得分（百分制）、最终亲密度。 */
+    public record IntimacyBreakdown(double ttl, double frequency, double depth, double quality,
+                                    double wTtl, double wFreq, double wDepth, double wQuality,
+                                    double ttlPoints, double freqPoints, double depthPoints, double qualityPoints,
+                                    int score) {}
+
+    /**
      * 双写亲密度 — E 模块唯一写库收口。
      *
      * P0：联系人以 MongoDB 为唯一真相源，此方法只写 MongoDB contacts.intimacy。

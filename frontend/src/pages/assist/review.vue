@@ -71,7 +71,7 @@
           >{{ focusInfo.delta >= 0 ? '+' : '' }}{{ focusInfo.delta }}</text>
         </view>
         <text v-if="focusInfo.current === null || focusInfo.current === undefined" class="focus-tip">
-          本场未观察到该行为——注意对方的喂球信号，下一场抓住机会
+          本场还没有出现这个行为——留意对方给出的练习机会，下一场试着接住
         </text>
         <text v-else-if="focusInfo.current < 70" class="focus-tip">还没到达标线（70），趁热再练一场效果最好</text>
         <text v-else class="focus-tip focus-tip--good">达标！这个动作正在变成你的习惯</text>
@@ -181,7 +181,7 @@ const saving = ref(false)
 const loadError = ref('')
 const score = ref(0)
 const evaluation = ref<EvaluationSummary | null>(null)
-/** P2-10 靶向训练焦点对比（自由训练为 null） */
+/** P2-10 专项练习焦点对比（自由训练为 null） */
 const focusInfo = ref<FocusComparison | null>(null)
 
 /** 未达标（无分或 <70）→ 给"再练一场"引导 */
@@ -254,13 +254,26 @@ async function loadReview() {
         loadError.value = '会话无消息，无法复盘'
       }
     } else {
-      loadError.value = '加载失败'
+      loadError.value = errText(res.data, '加载失败')
     }
-  } catch {
-    loadError.value = '无法连接服务器'
+  } catch (e) {
+    loadError.value = isTimeout(e) ? '请求超时，请检查后端是否已启动' : '无法连接服务器'
   } finally {
     loading.value = false
   }
+}
+
+/** 从后端返回体里取出可读的错误原因（后端约定：{ code: 502, data: { message } }） */
+function errText(payload: unknown, fallback: string): string {
+  const msg = (payload as { message?: string } | null)?.message
+  if (!msg) return fallback
+  return String(msg).slice(0, 80)
+}
+
+/** 是否为请求超时 */
+function isTimeout(e: unknown): boolean {
+  const msg = (e as { errMsg?: string } | null)?.errMsg || ''
+  return /timeout/i.test(msg)
 }
 
 async function runScore() {
@@ -272,10 +285,10 @@ async function runScore() {
       evaluation.value = res.data.evaluation
       focusInfo.value = res.data.focus ?? null
     } else {
-      loadError.value = '评分失败，请重试'
+      loadError.value = errText(res.data, '评分失败，请重试')
     }
-  } catch {
-    loadError.value = '评分失败，请重试'
+  } catch (e) {
+    loadError.value = isTimeout(e) ? 'AI 评分超时，请重试' : '评分失败，请检查后端服务'
   } finally {
     scoring.value = false
   }
@@ -365,6 +378,9 @@ async function handleSave() {
 .empty-state-text {
   font-size: 28rpx;
   color: #999;
+  padding: 0 64rpx;
+  text-align: center;
+  line-height: 1.7;
 }
 
 .empty-state-btn {

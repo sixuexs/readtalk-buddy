@@ -14,7 +14,7 @@ class FocusInjectionTest {
         String section = SimulationService.coachSection("emotion_naming");
         assertTrue(section.contains("【本场训练焦点】"));
         assertTrue(section.contains("情绪命名"));
-        assertTrue(section.contains("喂球方式"));
+        assertTrue(section.contains("练习机会创设方式"));
         assertTrue(section.contains("绝不点破"));
     }
 

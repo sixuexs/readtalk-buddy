@@ -3,17 +3,17 @@
     <view class="rec-head">
       <text class="rec-icon">🎯</text>
       <view class="rec-title-wrap">
-        <text class="rec-title">今日靶向训练：{{ rec.cnName }}</text>
+        <text class="rec-title">今日专项练习：{{ rec.cnName }}</text>
         <text v-if="rec.summary" class="rec-summary">{{ rec.summary }}</text>
       </view>
     </view>
     <view class="rec-meta">
       <text class="rec-tag">{{ rec.theme }}</text>
       <text class="rec-tag rec-tag--alt">{{ rec.personality }}</text>
-      <text v-if="rec.taskId" class="rec-task">↩ 关联处方任务</text>
+      <text v-if="rec.taskId" class="rec-task">↩ 对应本周任务</text>
     </view>
     <view class="rec-btn" @tap="start">
-      <text class="rec-btn-text">开始靶向训练</text>
+      <text class="rec-btn-text">开始专项练习</text>
     </view>
   </view>
 </template>

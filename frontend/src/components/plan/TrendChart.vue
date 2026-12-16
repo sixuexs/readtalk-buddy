@@ -35,7 +35,7 @@
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance, nextTick, onUnmounted, ref, watch } from 'vue'
+import { getCurrentInstance, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 import type { AbilityProfile } from '@/types/user'
 import { SUB_SKILLS } from '@/constants/subSkills'
@@ -44,7 +44,7 @@ import { getSubskillTrend } from '@/api/plan'
 import WxCanvas from '@/utils/wx-canvas'
 // #endif
 
-const props = defineProps<{ profile: AbilityProfile }>()
+const props = defineProps<{ profile: AbilityProfile; active: boolean }>()
 
 const instance = getCurrentInstance()
 const uid = instance?.uid ?? Math.floor(Math.random() * 1e6)
@@ -56,6 +56,8 @@ const loading = ref(false)
 const points = ref<{ label: string; score: number }[]>([])
 const trendCache = new Map<string, { label: string; score: number }[]>()
 let chart: echarts.ECharts | null = null
+/** 小程序 canvas 最近一次生效的 CSS 尺寸（用于隐藏段恢复时对比校正） */
+let miniSize: { w: number; h: number } | null = null
 
 function hasData(key: string): boolean {
   return (props.profile.subSkillSampleCount?.[key] ?? 0) >= 1
@@ -137,6 +139,8 @@ function buildOption() {
 }
 
 async function draw() {
+  // active 守卫：隐藏段中只更新 points，不初始化图表、不 setOption
+  if (!props.active) return
   await nextTick()
   if (points.value.length < 2) return
   if (chart) {
@@ -166,7 +170,8 @@ async function initH5(): Promise<echarts.ECharts | null> {
 }
 
 // #ifndef H5
-function initMini(): Promise<echarts.ECharts | null> {
+/** 查询小程序 canvas 节点与可见尺寸 */
+function queryMiniCanvas(): Promise<{ node: any; w: number; h: number } | null> {
   return new Promise((resolve) => {
     const proxy = instance?.proxy
     const query = proxy ? uni.createSelectorQuery().in(proxy) : uni.createSelectorQuery()
@@ -180,20 +185,89 @@ function initMini(): Promise<echarts.ECharts | null> {
           resolve(null)
           return
         }
-        const dpr = uni.getSystemInfoSync().pixelRatio || 2
-        const w = info.width || 300
-        const h = info.height || 300
-        ;(node as any).width = w * dpr
-        ;(node as any).height = h * dpr
-        const ctx = node.getContext('2d')
-        const wxCanvas = new WxCanvas(ctx, canvasId, true, node)
-        const c = echarts.init(wxCanvas as any, null, { width: w, height: h, devicePixelRatio: dpr })
-        wxCanvas.setChart(c)
-        resolve(c)
+        resolve({ node, w: info.width || 0, h: info.height || 0 })
       })
   })
 }
+
+async function initMini(): Promise<echarts.ECharts | null> {
+  const info = await queryMiniCanvas()
+  if (!info) return null
+  const dpr = uni.getSystemInfoSync().pixelRatio || 2
+  const w = info.w || 300
+  const h = info.h || 300
+  ;(info.node as any).width = w * dpr
+  ;(info.node as any).height = h * dpr
+  const ctx = info.node.getContext('2d')
+  const wxCanvas = new WxCanvas(ctx, canvasId, true, info.node)
+  const c = echarts.init(wxCanvas as any, null, { width: w, height: h, devicePixelRatio: dpr })
+  wxCanvas.setChart(c)
+  miniSize = { w, h }
+  return c
+}
+
+/** 从隐藏段恢复时重查容器尺寸，必要时重设 canvas 位图并 resize */
+async function resizeMini(): Promise<void> {
+  if (!chart) return
+  const info = await queryMiniCanvas()
+  if (!info) return
+  const dpr = uni.getSystemInfoSync().pixelRatio || 2
+  const w = info.w || 300
+  const h = info.h || 300
+  if (!miniSize || miniSize.w !== w || miniSize.h !== h) {
+    ;(info.node as any).width = w * dpr
+    ;(info.node as any).height = h * dpr
+    miniSize = { w, h }
+  }
+  chart.resize({ width: w, height: h })
+}
 // #endif
+
+/** 分段激活：首次 true 建图；此后恢复可见先校正尺寸再重绘 */
+async function ensureChart() {
+  await nextTick()
+  if (!props.active || points.value.length < 2) return
+  if (!chart) {
+    await draw()
+    return
+  }
+  // #ifdef H5
+  chart.resize()
+  // #endif
+  // #ifndef H5
+  await resizeMini()
+  // #endif
+  chart.setOption(buildOption(), true)
+}
+
+// #ifdef H5
+function handleWindowResize() {
+  chart?.resize()
+}
+// #endif
+
+// 首次 active=true 时才建图（此时容器可见，尺寸真实）；此后每次恢复可见都校正尺寸
+watch(
+  () => props.active,
+  (active) => {
+    if (active) ensureChart()
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  // #ifdef H5
+  window.addEventListener('resize', handleWindowResize)
+  // #endif
+})
+
+onUnmounted(() => {
+  // #ifdef H5
+  window.removeEventListener('resize', handleWindowResize)
+  // #endif
+  chart?.dispose()
+  chart = null
+})
 
 watch(
   () => props.profile.totalSessions,
@@ -203,12 +277,7 @@ watch(
   },
 )
 
-onUnmounted(() => {
-  chart?.dispose()
-  chart = null
-})
-
-// 初始渲染总分
+// 初始渲染总分（隐藏段中取数不受影响，draw 由 active 守卫）
 refreshSeries()
 </script>
 
@@ -246,7 +315,7 @@ refreshSeries()
   white-space: nowrap;
 }
 .tc-body {
-  height: 380rpx;
+  height: 420rpx;
   position: relative;
 }
 .tc-surface {

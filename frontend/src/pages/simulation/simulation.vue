@@ -180,7 +180,7 @@ const pageState = ref<'config' | 'chat'>('config')
 
 // ===== 配置页数据 =====
 // 死数据，后续从 getConfig() API 获取
-const themeOptions = ref<string[]>(['初次见面', '读书交流', '读后感分享', '面试演练', '日常闲聊'])
+const themeOptions = ref<string[]>(['书友初识', '读书交流', '读后感分享', '书友论道', '茶歇闲聊'])
 const personalityOptions = ref<string[]>(['乐观开朗自来熟', '不善交际慢热', '幽默风趣社牛', '沉稳内敛观察者'])
 const selectedTheme = ref('')
 const selectedPersonality = ref('')
@@ -190,7 +190,7 @@ const canStart = computed(() => !!selectedTheme.value && !!selectedPersonality.v
 const contactOptions = ref<GraphContact[]>([])
 const selectedContactId = ref('')
 
-// P2-9 靶向训练：经 simFocus store 直启（tabBar 页无法带 query）
+// P2-9 专项练习：经 simFocus store 直启（tabBar 页无法带 query）
 const activeFocus = ref<SimFocus | null>(null)
 
 // 从提升页跳转而来时消费焦点参数，跳过配置页直达聊天
@@ -201,7 +201,7 @@ onShow(() => {
   }
 })
 
-/** 靶向直启后返回配置页 = 放弃本场焦点引导，回自由配置 */
+/** 专项练习直启后返回配置页 = 放弃本场焦点引导，回自由配置 */
 function backToConfig() {
   activeFocus.value = null
   pageState.value = 'config'
@@ -261,7 +261,7 @@ onMounted(() => {
   loadContactOptions()
 })
 
-// 开始模拟：调 startSimulation 获取开场白 + sessionId；focus 非空时为靶向直启
+// 开始模拟：调 startSimulation 获取开场白 + sessionId；focus 非空时为专项练习直启
 async function handleStart(focus?: SimFocus) {
   if (focus) {
     selectedTheme.value = focus.theme
@@ -584,7 +584,7 @@ function handleEnd() {
   color: #333333;
 }
 
-/* P2-9 靶向训练焦点徽标 */
+/* P2-9 专项练习焦点徽标 */
 .title-focus {
   font-size: 22rpx;
   color: #3b6fd4;

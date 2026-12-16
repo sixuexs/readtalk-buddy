@@ -66,6 +66,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import CustomTabBar from '@/components/CustomTabBar.vue'
 import FloatingActionButton from '@/components/FloatingActionButton.vue'
 import { getSessions, deleteSession } from '@/api/simulation'
@@ -76,9 +77,9 @@ const loading = ref(true)
 
 // ===== 前端示例数据（后端未返回时使用，15 条占位） =====
 const MOCK_THEMES = [
-  '初次见面', '读书交流', '读后感分享', '面试演练', '日常闲聊',
-  '职场沟通', '冲突化解', '小组讨论', '社团活动', '导师沟通',
-  '读书会破冰', '观点交锋', '新书推荐', '小组汇报', '茶话闲谈',
+  '书友初识', '读书交流', '读后感分享', '书友论道', '茶歇闲聊',
+  '读书会破冰', '观点交锋', '新书推荐', '书友聚会', '校园社团',
+  '兴趣小组', '朋友小聚', '作者对谈', '主题共读', '茶话闲谈',
 ]
 const MOCK_PERSONALITIES = ['乐观开朗自来熟', '不善交际慢热', '幽默风趣社牛', '沉稳内敛观察者']
 // 第 7、14 条为未评分（null），用于演示未评分占位样式
@@ -212,7 +213,9 @@ function removeLocal(sessionId: string) {
   uni.showToast({ title: '已删除', icon: 'none' })
 }
 
-onMounted(async () => {
+async function loadSessions() {
+  // 刷新前收起左滑状态，避免重取数据后残留展开偏移
+  openId.value = ''
   try {
     const res = await getSessions()
     if (res.code === 0 && res.data && res.data.length > 0) {
@@ -228,6 +231,15 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+
+onMounted(() => {
+  loadSessions()
+})
+
+// tabBar 页 switchTab 返回不触发 onMounted，需 onShow 重新取数
+onShow(() => {
+  loadSessions()
 })
 
 // 跳转到聊天记录（只读）

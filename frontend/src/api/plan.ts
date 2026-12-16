@@ -23,7 +23,7 @@ export function getPlanCurrent(): Promise<PlanCurrentRes> {
   })
 }
 
-/** 手动重新生成处方（旧计划归档） */
+/** 手动重新生成计划（旧计划归档） */
 export function regeneratePlan(): Promise<RegenerateRes> {
   return new Promise((resolve, reject) => {
     uni.request({
