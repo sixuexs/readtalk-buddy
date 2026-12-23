@@ -64,6 +64,27 @@
 
     <!-- ==================== 内容区 ==================== -->
     <view class="home-content">
+      <!-- 认识了新朋友？添加 Ta 到星图 -->
+      <view
+        class="add-friend-banner"
+        hover-class="add-friend-banner--hover"
+        @click="goAddFriend"
+      >
+        <view class="add-friend-banner__deco add-friend-banner__deco--lg" />
+        <view class="add-friend-banner__deco add-friend-banner__deco--sm" />
+        <view class="add-friend-banner__icon">
+          <text class="add-friend-banner__emoji">🪐</text>
+        </view>
+        <view class="add-friend-banner__text">
+          <text class="add-friend-banner__title">认识了新朋友？</text>
+          <text class="add-friend-banner__desc">点亮 Ta 的专属星星 ✨</text>
+        </view>
+        <view class="add-friend-banner__go">
+          <text class="add-friend-banner__go-text">添加 Ta 到星图</text>
+          <text class="add-friend-banner__go-arrow">→</text>
+        </view>
+      </view>
+
       <!-- 社交能量卡 -->
       <view class="card energy-card">
         <view class="card-head">
@@ -127,7 +148,7 @@
         </view>
       </view>
 
-      <!-- 今日推荐 + 快捷入口 -->
+      <!-- 今日推荐 + 本周成长轨迹 -->
       <view class="pair">
         <view class="pair-item recommend-card" :style="{ background: currentRecommend.gradient }">
           <view class="recommend-deco recommend-deco--lg" />
@@ -161,31 +182,7 @@
           </view>
         </view>
 
-        <view class="pair-item card quick-card">
-          <view class="card-head">
-            <text class="card-title">快捷入口</text>
-          </view>
-          <view class="quick-grid">
-            <view
-              v-for="entry in quickEntries"
-              :key="entry.key"
-              class="quick-item"
-              @click="goTab(entry.url)"
-            >
-              <view class="quick-icon" :style="{ backgroundColor: entry.bg }">
-                <text class="quick-emoji">{{ entry.emoji }}</text>
-              </view>
-              <view class="quick-info">
-                <text class="quick-title">{{ entry.title }}</text>
-                <text class="quick-desc">{{ entry.desc }}</text>
-              </view>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 本周成长轨迹 + 最近对话 -->
-      <view class="pair">
+        <!-- 本周成长轨迹 -->
         <view class="pair-item card trend-card">
           <view class="card-head">
             <view class="card-head-left">
@@ -243,39 +240,6 @@
             </view>
           </view>
         </view>
-
-        <view class="pair-item card recent-card">
-          <view class="card-head">
-            <text class="card-title">最近对话</text>
-            <view class="card-link" @click="goSocial">
-              <text class="card-link-text">全部记录 ›</text>
-            </view>
-          </view>
-          <view class="recent-list">
-            <view
-              v-for="item in visibleSessions"
-              :key="item.sessionId"
-              class="recent-item"
-              @click="goChatHistory(item)"
-            >
-              <view class="recent-score" :style="{ background: item.gradient }">
-                <text class="recent-score-num">{{ item.score }}</text>
-                <text class="recent-score-unit">分</text>
-              </view>
-              <view class="recent-info">
-                <view class="recent-info-top">
-                  <text class="recent-theme">{{ item.theme }}</text>
-                  <text class="recent-personality">{{ item.personality }}</text>
-                </view>
-                <view class="recent-info-bottom">
-                  <text class="recent-time">{{ item.timeText }}</text>
-                  <text class="recent-count">{{ item.messageCount }} 条消息</text>
-                </view>
-              </view>
-              <text class="recent-arrow">›</text>
-            </view>
-          </view>
-        </view>
       </view>
 
       <!-- 徽章 + 每日小贴士 -->
@@ -317,10 +281,12 @@
           </view>
         </view>
       </view>
+
+      <!-- 匿名来信 -->
+      <AnonymousLetterBoard />
     </view>
 
     <CustomTabBar />
-    <FloatingActionButton />
   </view>
 </template>
 
@@ -328,7 +294,8 @@
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import CustomTabBar from '@/components/CustomTabBar.vue'
-import FloatingActionButton from '@/components/FloatingActionButton.vue'
+import AnonymousLetterBoard from '@/components/home/AnonymousLetterBoard.vue'
+import { RELATION_PENDING_ADD_KEY } from '@/constants/relationCopy'
 
 /* ==================== 类型定义 ==================== */
 type MoodKey = 'happy' | 'good' | 'calm' | 'tired' | 'upset'
@@ -361,15 +328,6 @@ interface RecommendItem {
   btnColor: string
 }
 
-interface QuickEntry {
-  key: string
-  emoji: string
-  title: string
-  desc: string
-  bg: string
-  url: string
-}
-
 interface TrendBar {
   label: string
   minutes: number
@@ -377,16 +335,6 @@ interface TrendBar {
   score: number
   isToday: boolean
   heightPct: number
-}
-
-interface RecentSession {
-  sessionId: string
-  theme: string
-  personality: string
-  score: number
-  messageCount: number
-  timeText: string
-  gradient: string
 }
 
 interface BadgeItem {
@@ -516,24 +464,27 @@ function goSimulation() {
   uni.switchTab({ url: '/pages/simulation/simulation' })
 }
 
-/* ==================== 快捷入口 ==================== */
-const quickEntries: QuickEntry[] = [
-  { key: 'simulation', emoji: '🎬', title: '情景模拟', desc: '和 AI 角色聊一场', bg: '#E8F4FF', url: '/pages/simulation/simulation' },
-  { key: 'relation', emoji: '🕸️', title: '关系图谱', desc: '点亮你的社交星图', bg: '#FFE8F2', url: '/pages/relation/relation' },
-  { key: 'social', emoji: '📋', title: '社交记录', desc: '回顾每一次对话', bg: '#E8FBF3', url: '/pages/social/social' },
-  { key: 'profile', emoji: '🪪', title: '个人中心', desc: '名片与成长档案', bg: '#FFF3E0', url: '/pages/profile/profile' },
-]
-
-function goTab(url: string) {
-  uni.switchTab({ url })
-}
-
 function goProfile() {
   uni.switchTab({ url: '/pages/profile/profile' })
 }
 
-function goSocial() {
-  uni.switchTab({ url: '/pages/social/social' })
+/** 认识了新朋友 → 跳转关系图谱页并自动弹出添加面板 */
+function goAddFriend() {
+  try {
+    uni.setStorageSync(RELATION_PENDING_ADD_KEY, '1')
+  } catch {
+    // 忽略存储异常
+  }
+  uni.switchTab({
+    url: '/pages/relation/relation',
+    fail: () => {
+      try {
+        uni.removeStorageSync(RELATION_PENDING_ADD_KEY)
+      } catch {
+        // 忽略存储异常
+      }
+    },
+  })
 }
 
 /* ==================== 本周成长轨迹 ==================== */
@@ -570,18 +521,6 @@ const selectedDayDetail = computed(() => {
 
 const totalWeekMinutes = computed(() => weekMinutes.reduce((sum, v) => sum + v, 0))
 const totalWeekSessions = computed(() => weekSessions.reduce((sum, v) => sum + v, 0))
-
-/* ==================== 最近对话 ==================== */
-const recentSessions: RecentSession[] = [
-  { sessionId: 'demo-1', theme: '初次见面', personality: '乐观开朗自来熟', score: 85, messageCount: 6, timeText: '今天 14:20', gradient: 'linear-gradient(135deg, #4FA8FF, #3B7DF0)' },
-  { sessionId: 'demo-2', theme: '职场沟通', personality: '沉稳内敛观察者', score: 72, messageCount: 4, timeText: '昨天 09:30', gradient: 'linear-gradient(135deg, #B59CFF, #8B6CF6)' },
-  { sessionId: 'demo-3', theme: '冲突化解', personality: '幽默风趣社牛', score: 91, messageCount: 8, timeText: '12月21日', gradient: 'linear-gradient(135deg, #FF9BC6, #FF6BA8)' },
-]
-const visibleSessions = computed(() => recentSessions.slice(0, 2))
-
-function goChatHistory(item: RecentSession) {
-  uni.navigateTo({ url: `/pages/social/chat-history?sessionId=${item.sessionId}&score=${item.score}` })
-}
 
 /* ==================== 我的徽章 ==================== */
 const badges: BadgeItem[] = [
@@ -1274,58 +1213,113 @@ function nextTip() {
 }
 
 /* ================================================================ */
-/*  快捷入口                                                         */
+/*  认识新朋友入口条                                                 */
 /* ================================================================ */
-.quick-grid {
+.add-friend-banner {
+  position: relative;
+  overflow: hidden;
   display: flex;
-  flex-wrap: wrap;
-  gap: 20rpx;
-}
-
-.quick-item {
-  box-sizing: border-box;
-  width: calc(50% - 10rpx);
-  padding: 24rpx;
-  border-radius: 24rpx;
-  background: #FBFBFE;
-  border: 1rpx solid #F1EDF7;
+  align-items: center;
+  gap: 16rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 32rpx;
+  background: linear-gradient(120deg, #FFE8F2 0%, #E8F4FF 48%, #F0EDFF 100%);
+  border: 1rpx solid rgba(255, 126, 179, 0.2);
+  box-shadow: 0 8rpx 24rpx rgba(255, 126, 179, 0.12);
   transition: transform 0.15s ease;
 }
 
-.quick-item:active {
-  transform: scale(0.97);
+.add-friend-banner--hover {
+  transform: scale(0.985);
 }
 
-.quick-icon {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: 22rpx;
+.add-friend-banner__deco {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.add-friend-banner__deco--lg {
+  width: 180rpx;
+  height: 180rpx;
+  top: -80rpx;
+  right: 60rpx;
+}
+
+.add-friend-banner__deco--sm {
+  width: 100rpx;
+  height: 100rpx;
+  bottom: -46rpx;
+  left: 120rpx;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.add-friend-banner__icon {
+  position: relative;
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 24rpx;
+  background: linear-gradient(145deg, #FFB8D9, #8CC8FF);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 16rpx;
+  flex-shrink: 0;
+  box-shadow: 0 6rpx 16rpx rgba(255, 126, 179, 0.25);
 }
 
-.quick-emoji {
-  font-size: 38rpx;
+.add-friend-banner__emoji {
+  font-size: 42rpx;
   line-height: 1;
 }
 
-.quick-title {
+.add-friend-banner__text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.add-friend-banner__title {
   display: block;
-  font-size: 27rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #2A3441;
 }
 
-.quick-desc {
+.add-friend-banner__desc {
   display: block;
   margin-top: 6rpx;
   font-size: 20rpx;
-  color: #8E9DAB;
+  color: #6B7C8D;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.add-friend-banner__go {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 14rpx 22rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(145deg, #FF9BC6, #FF6B9D);
+  box-shadow: 0 6rpx 16rpx rgba(255, 107, 157, 0.3);
+}
+
+.add-friend-banner__go-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+
+.add-friend-banner__go-arrow {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1;
 }
 
 /* ================================================================ */
@@ -1445,107 +1439,6 @@ function nextTip() {
   width: 1rpx;
   height: 44rpx;
   background: #EEF2F7;
-}
-
-/* ================================================================ */
-/*  最近对话                                                         */
-/* ================================================================ */
-.recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18rpx;
-}
-
-.recent-item {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  padding: 22rpx;
-  border-radius: 24rpx;
-  background: #FBFCFE;
-  border: 1rpx solid #F1F4FA;
-  transition: transform 0.15s ease;
-}
-
-.recent-item:active {
-  transform: scale(0.985);
-}
-
-.recent-score {
-  width: 84rpx;
-  height: 84rpx;
-  border-radius: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.recent-score-num {
-  font-size: 32rpx;
-  font-weight: 800;
-  color: #FFFFFF;
-  line-height: 1;
-}
-
-.recent-score-unit {
-  margin-top: 2rpx;
-  font-size: 16rpx;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.recent-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.recent-info-top {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.recent-theme {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: #2A3441;
-  white-space: nowrap;
-}
-
-.recent-personality {
-  font-size: 20rpx;
-  color: #3B9EFF;
-  background: #EBF4FF;
-  padding: 4rpx 12rpx;
-  border-radius: 10rpx;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.recent-info-bottom {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  margin-top: 10rpx;
-}
-
-.recent-time {
-  font-size: 20rpx;
-  color: #8E9DAB;
-}
-
-.recent-count {
-  font-size: 20rpx;
-  color: #B3C0CC;
-}
-
-.recent-arrow {
-  font-size: 40rpx;
-  line-height: 1;
-  color: #C9D4E0;
-  flex-shrink: 0;
 }
 
 /* ================================================================ */
@@ -1740,13 +1633,17 @@ function nextTip() {
   .recommend-btn-text { font-size: 15px; }
   .recommend-btn-arrow { font-size: 16px; }
 
-  /* 快捷入口 */
-  .quick-grid { gap: 12px; }
-  .quick-item { width: calc(50% - 6px); padding: 16px; border-radius: 14px; border-width: 1px; }
-  .quick-icon { width: 44px; height: 44px; border-radius: 12px; margin-bottom: 10px; }
-  .quick-emoji { font-size: 22px; }
-  .quick-title { font-size: 15px; }
-  .quick-desc { margin-top: 3px; font-size: 12px; }
+  /* 认识新朋友入口条 */
+  .add-friend-banner { gap: 16px; padding: 16px 22px; border-radius: 20px; border-width: 1px; box-shadow: 0 8px 24px rgba(255, 126, 179, 0.1); }
+  .add-friend-banner__icon { width: 46px; height: 46px; border-radius: 14px; }
+  .add-friend-banner__emoji { font-size: 24px; }
+  .add-friend-banner__title { font-size: 17px; }
+  .add-friend-banner__desc { margin-top: 3px; font-size: 12px; }
+  .add-friend-banner__go { gap: 4px; padding: 9px 16px; }
+  .add-friend-banner__go-text { font-size: 13px; }
+  .add-friend-banner__go-arrow { font-size: 14px; }
+  .add-friend-banner__deco--lg { width: 120px; height: 120px; top: -56px; right: 80px; }
+  .add-friend-banner__deco--sm { width: 64px; height: 64px; bottom: -30px; left: 140px; }
 
   /* 本周成长轨迹 */
   .trend-bars { gap: 6px; }
@@ -1761,20 +1658,6 @@ function nextTip() {
   .trend-stat-num { font-size: 22px; }
   .trend-stat-label { margin-top: 2px; font-size: 11px; }
   .trend-stat-divider { height: 28px; }
-
-  /* 最近对话 */
-  .recent-list { gap: 10px; }
-  .recent-item { gap: 12px; padding: 12px; border-radius: 14px; border-width: 1px; }
-  .recent-score { width: 50px; height: 50px; }
-  .recent-score-num { font-size: 18px; }
-  .recent-score-unit { font-size: 9px; }
-  .recent-info-top { gap: 8px; }
-  .recent-theme { font-size: 15px; }
-  .recent-personality { padding: 2px 8px; border-radius: 6px; font-size: 11px; }
-  .recent-info-bottom { gap: 10px; margin-top: 6px; }
-  .recent-time,
-  .recent-count { font-size: 11px; }
-  .recent-arrow { font-size: 20px; }
 
   /* 我的徽章 */
   .badge-grid { gap: 10px; }
@@ -1816,11 +1699,6 @@ function nextTip() {
   .energy-card .ability-row { padding: 12px 16px; }
   .energy-card .ability-advice { grid-column: 1 / -1; margin-top: 18px; }
 
-  /* 快捷入口：图标 + 文字横排 */
-  .quick-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-  .quick-icon { margin-bottom: 0; flex-shrink: 0; }
-  .quick-info { flex: 1; min-width: 0; }
-
   /* 成长轨迹：柱子更饱满 */
   .bar-slot { height: 150px; }
   .bar { width: 28px; border-radius: 14px 14px 6px 6px; }
@@ -1833,11 +1711,4 @@ function nextTip() {
   .badge-desc { margin-top: 3px; font-size: 11px; }
 }
 
-/* ================================================================ */
-/*  超宽屏（≥1400px）：最近对话两列并排                              */
-/* ================================================================ */
-@media (min-width: 1400px) {
-  .recent-list { flex-direction: row; gap: 12px; }
-  .recent-item { flex: 1; min-width: 0; padding: 14px; }
-}
 </style>
