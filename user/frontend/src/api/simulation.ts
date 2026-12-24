@@ -9,7 +9,7 @@ import type {
   SessionListRes,
 } from '@/types/simulation'
 
-const BASE_URL = 'http://localhost:8080'
+const BASE_URL = 'http://localhost:8081'
 
 // 获取可选的模拟主题与性格配置
 export function getConfig(): Promise<ConfigRes> {
