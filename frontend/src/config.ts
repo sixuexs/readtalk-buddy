@@ -1,14 +1,27 @@
 /**
  * 全局环境配置。
  *
- * BASE_URL：后端服务地址。
- * - 直接用电脑的「局域网 IP」最省事：模拟器跑在电脑上，访问电脑自己的局域网 IP 同样通，
- *   真机也能通过同一 WiFi 访问，不必在两种调试方式间来回改。
- * - 换网络后 IP 可能变化，真机连不上时先确认本机 WLAN 地址：
- *   PowerShell: (Get-NetIPAddress -AddressFamily IPv4 | ? { $_.InterfaceAlias -eq 'WLAN' }).IPAddress
- * - ⚠️ 别填 VMware 虚拟网卡地址（常见 192.168.122.x / 192.168.123.x），手机访问不到。
- * - 真机还需放行 Windows 防火墙入站 8080（管理员 PowerShell）：
+ * BASE_URL 优先级：
+ * 1. 环境变量 VITE_API_BASE_URL（在 frontend/.env 或 .env.local 中配置，如 http://192.168.1.20:8080）；
+ * 2. H5：自动取当前页面协议 + 主机名 + :8080（localhost / 局域网 IP 都能直接访问后端）；
+ * 小程序 / App：默认本机当前局域网 IP（2026-12-27 本机 WLAN 为 192.168.0.101），
+ * 换网络或真机调试请用 .env.local 的 VITE_API_BASE_URL 覆盖。
+ *
+ * 真机还需放行 Windows 防火墙入站 8080（管理员 PowerShell）：
  *   New-NetFirewallRule -DisplayName "ReadTalk Backend 8080" -Direction Inbound -LocalPort 8080 -Protocol TCP -Action Allow -Profile Private,Public
- * - 内网穿透：填穿透后的公网域名
+ * ⚠️ 不用填 VMware 虚拟网卡地址（192.168.122.x / 192.168.123.x），手机访问不到。
+ * 本机 WLAN 地址：PowerShell `(Get-NetIPAddress -AddressFamily IPv4 | ? { $_.InterfaceAlias -eq 'WLAN' }).IPAddress`
  */
-export const BASE_URL = 'http://10.128.146.27:8080'
+const DEFAULT_MINIAPP_BASE = 'http://192.168.0.101:8080'
+
+function defaultBaseUrl(): string {
+  if (typeof window !== 'undefined' && window.location && window.location.hostname) {
+    return `${window.location.protocol}//${window.location.hostname}:8080`
+  }
+  return DEFAULT_MINIAPP_BASE
+}
+
+const envBase = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env
+  ?.VITE_API_BASE_URL || '').trim()
+
+export const BASE_URL = (envBase || defaultBaseUrl()).replace(/\/+$/, '')

@@ -18,14 +18,22 @@ public class AdminBootstrap {
 
     private final AdminAuthService authService;
 
-    @Value("${admin.auth.default-username:admin}")
+    @Value("${admin.auth.default-username:}")
     private String defaultUsername;
 
-    @Value("${admin.auth.default-password:admin123}")
+    @Value("${admin.auth.default-password:}")
     private String defaultPassword;
 
     @PostConstruct
     public void init() {
-        authService.createDefaultAccountIfAbsent(defaultUsername, defaultPassword);
+        if (defaultUsername == null || defaultUsername.isBlank()
+                || defaultPassword == null || defaultPassword.isBlank()) {
+            log.info("AdminBootstrap: 未配置 admin.auth.default-username / default-password，跳过创建初始管理员");
+            return;
+        }
+        if (defaultPassword.length() < 8) {
+            log.warn("AdminBootstrap: 初始管理员密码短于 8 位，仅建议用于本地演示");
+        }
+        authService.createDefaultAccountIfAbsent(defaultUsername.trim(), defaultPassword);
     }
 }

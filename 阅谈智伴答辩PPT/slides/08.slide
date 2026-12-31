@@ -1,0 +1,16 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 16, background: '#1E4FA8' }} />
+  <Box style={{ width: 1160, height: 600, alignItems: 'center', justifyContent: 'center', gap: 28 }}>
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <Box style={{ width: 56, height: 56, background: '#1E4FA8', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#FFFFFF' }}>阅</Text>
+      </Box>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>阅谈智伴</Text>
+    </Box>
+
+    <Text style={{ fontSize: 72, fontWeight: 'bold', color: '#1A2230' }}>感谢聆听</Text>
+    <Box style={{ width: 480, height: 2, background: '#1E4FA8' }} />
+    <Text style={{ fontSize: 26, color: '#4A5568' }}>用户端 · 管理后台 功能介绍</Text>
+    <Text style={{ fontSize: 20, color: '#4A5568' }}>Java Web 应用开发与系统集成 · 2026 年 12 月</Text>
+  </Box>
+</Slide>

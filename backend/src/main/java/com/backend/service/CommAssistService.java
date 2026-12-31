@@ -16,6 +16,8 @@ import com.backend.repository.ConversationDetailRepository;
 import com.backend.repository.ConversationRepository;
 import com.backend.repository.jpa.EvaluationRecordRepository;
 import com.backend.repository.jpa.InteractionMetaRepository;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
 import com.backend.util.TextMaskUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -65,7 +67,6 @@ public class CommAssistService {
     private final EvaluationRecordRepository evaluationRecordRepo;
     private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final long defaultUserId;
     /** 是否在入 LLM 与落库前对转写文本做轻量 PII 脱敏（默认开启）。 */
     private final boolean maskPii;
 
@@ -78,7 +79,6 @@ public class CommAssistService {
                              InteractionMetaRepository interactionMetaRepo,
                              EvaluationRecordRepository evaluationRecordRepo,
                              ApplicationEventPublisher eventPublisher,
-                             @Value("${assist.default-user-id:1001}") long defaultUserId,
                              @Value("${assist.mask-pii:true}") boolean maskPii) {
         this.asrClient = asrClient;
         this.simulationService = simulationService;
@@ -89,7 +89,6 @@ public class CommAssistService {
         this.interactionMetaRepo = interactionMetaRepo;
         this.evaluationRecordRepo = evaluationRecordRepo;
         this.eventPublisher = eventPublisher;
-        this.defaultUserId = defaultUserId;
         this.maskPii = maskPii;
     }
 
@@ -263,7 +262,7 @@ public class CommAssistService {
         doc.setScore(outcome.score());
         doc.setEvaluation(outcome.evaluation());
         doc.setOrigin(AssistConstants.ORIGIN_OFFLINE);
-        doc.setUserId(defaultUserId);
+        doc.setUserId(UserContext.currentUserId());
         // 1 对 1 场景绑定书友（供亲密度联动）；沙龙不绑定单一书友
         if (AssistConstants.SCENE_ONE_ON_ONE.equals(scene)) {
             String contactId = req.getRelatedContactId();
@@ -339,7 +338,7 @@ public class CommAssistService {
 
         ConversationDetailDocument detail = new ConversationDetailDocument();
         detail.setId(reviewId);
-        detail.setUserId(defaultUserId);
+        detail.setUserId(UserContext.currentUserId());
         detail.setType(AssistConstants.SOURCE_REAL);
         detail.setSceneType(scene);
         detail.setParticipants(participants);
@@ -389,7 +388,7 @@ public class CommAssistService {
 
             InteractionMeta meta = new InteractionMeta();
             meta.setBizId(reviewId);
-            meta.setUserId(defaultUserId);
+            meta.setUserId(UserContext.currentUserId());
             meta.setSource(AssistConstants.SOURCE_REAL);
             meta.setSceneType(scene);
             meta.setRelatedContactId(relatedContactId);
@@ -406,7 +405,7 @@ public class CommAssistService {
 
             ConversationDocument.Evaluation ev = outcome.evaluation();
             EvaluationRecord record = new EvaluationRecord();
-            record.setUserId(defaultUserId);
+            record.setUserId(UserContext.currentUserId());
             record.setSource(AssistConstants.SOURCE_REAL);
             record.setSceneType(scene);
             record.setScoreClarity(ev.getClarity());
@@ -439,12 +438,14 @@ public class CommAssistService {
             return null;
         }
         try {
-            ContactDocument doc = contactRepo.findById(mongoContactId).orElse(null);
+            ContactDocument doc = contactRepo.findById(mongoContactId)
+                    .filter(c -> UserScope.accessible(c.getUserId()))
+                    .orElse(null);
             if (doc == null) {
                 log.warn("联系人 {} 在 MongoDB 中不存在，MySQL 侧降级置 null", mongoContactId);
                 return null;
             }
-            ContactEntity entity = contactService.saveOrUpdate(doc, defaultUserId);
+            ContactEntity entity = contactService.saveOrUpdate(doc, UserContext.currentUserId());
             return entity == null ? null : entity.getId();
         } catch (Exception e) {
             log.warn("联系人 {} 映射到 MySQL 失败：{}", mongoContactId, e.getMessage());

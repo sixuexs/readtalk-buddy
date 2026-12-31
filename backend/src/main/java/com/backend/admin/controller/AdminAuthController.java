@@ -43,6 +43,17 @@ public class AdminAuthController {
         return ApiResponse.ok(Map.of("changed", true));
     }
 
+    /** 退出登录：自增 tokenVersion，当前及该账号其他已签发 token 立即失效。 */
+    @PostMapping("/logout")
+    public ApiResponse<?> logout(HttpServletRequest http) {
+        String username = AdminAuthInterceptor.usernameOf(http);
+        if (username == null) {
+            throw new AdminApiException(401, "未登录或登录已过期");
+        }
+        service.logout(username, clientIp(http));
+        return ApiResponse.ok(Map.of("loggedOut", true));
+    }
+
     /** 取客户端 IP（代理场景取 X-Forwarded-For 首段）。 */
     public static String clientIp(HttpServletRequest request) {
         String xff = request.getHeader("X-Forwarded-For");

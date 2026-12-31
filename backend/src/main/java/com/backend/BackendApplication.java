@@ -6,7 +6,13 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.data.mongodb.repository.config.EnableMongoRepositories;
 
 @SpringBootApplication
-@EnableMongoRepositories(basePackages = {"com.backend.repository", "com.backend.admin.repository"})
+@EnableMongoRepositories(basePackages = {
+        "com.backend.repository",
+        "com.backend.admin.repository",
+        "com.backend.user.repository",
+        "com.backend.analytics.repository",
+        "com.backend.notification.repository"
+})
 @EnableJpaRepositories(basePackages = "com.backend.repository.jpa")
 public class BackendApplication {
 

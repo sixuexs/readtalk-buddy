@@ -26,6 +26,7 @@
         @click="handleMenuClick(item)"
       >
         <text class="menu-title">{{ item.title }}</text>
+        <text v-if="item.key === 'messages' && unread > 0" class="menu-badge">{{ unread > 99 ? '99+' : unread }}</text>
       </view>
     </view>
 
@@ -35,11 +36,14 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, computed, onMounted } from 'vue'
+import { reactive, computed, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import CustomTabBar from '@/components/CustomTabBar.vue'
 import FloatingActionButton from '@/components/FloatingActionButton.vue'
 import { getUserProfile } from '@/api/user'
+import { getUnreadNotificationCount } from '@/api/notification'
 import { getAuthUser, clearAuthUser } from '@/utils/auth'
+import { logoutApi } from '@/api/auth'
 
 // 名片页 emoji 头像的配色（与 namecard.vue 保持一致）
 const AVATAR_EMOJIS = [
@@ -69,7 +73,7 @@ const avatarBgColor = computed(() => {
 // 加载已保存的名片信息
 async function loadProfile() {
   try {
-    const res = await getUserProfile(1)
+    const res = await getUserProfile()
     if (res.code === 0 && res.data) {
       if (res.data.displayName) userInfo.name = res.data.displayName
       if (res.data.avatar) userInfo.avatar = res.data.avatar
@@ -85,8 +89,21 @@ const menuList = [
   { title: '提升计划', key: 'plan' },
   { title: '破冰分析', key: 'icebreak' },
   { title: '社交记录', key: 'social-record' },
+  { title: '消息中心', key: 'messages' },
   { title: '退出登录', key: 'logout' },
 ]
+
+/** 未读消息数（消息中心菜单角标） */
+const unread = ref(0)
+
+async function loadUnread() {
+  try {
+    const res = await getUnreadNotificationCount()
+    unread.value = res.code === 0 ? res.data.unread : 0
+  } catch {
+    unread.value = 0
+  }
+}
 
 // 头像点击：跳转名片页（头像/昵称在名片页维护）
 function handleAvatarClick() {
@@ -111,12 +128,22 @@ function handleMenuClick(item: { title: string; key: string }) {
     uni.switchTab({ url: '/pages/social/social' })
     return
   }
+  if (item.key === 'messages') {
+    uni.navigateTo({ url: '/pages/messages/messages' })
+    return
+  }
   if (item.key === 'logout') {
     uni.showModal({
       title: '提示',
       content: '确定要退出登录吗？',
-      success: (res) => {
+      success: async (res) => {
         if (res.confirm) {
+          // 通知后端吊销 token；即使后端不可用也继续清理本地登录态
+          try {
+            await logoutApi()
+          } catch {
+            // ignore
+          }
           clearAuthUser()
           uni.showToast({ title: '已退出', icon: 'none' })
           setTimeout(() => {
@@ -130,8 +157,9 @@ function handleMenuClick(item: { title: string; key: string }) {
   uni.showToast({ title: item.title, icon: 'none' })
 }
 
-onMounted(() => {
+onShow(() => {
   loadProfile()
+  loadUnread()
 })
 
 </script>
@@ -217,6 +245,23 @@ onMounted(() => {
 .menu-title {
   font-size: 30rpx;
   color: #333333;
+}
+
+.menu-badge {
+  position: absolute;
+  right: 40rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 34rpx;
+  height: 34rpx;
+  padding: 0 10rpx;
+  border-radius: 17rpx;
+  background: #ff5a5f;
+  color: #ffffff;
+  font-size: 22rpx;
+  line-height: 34rpx;
+  text-align: center;
+  box-sizing: border-box;
 }
 
 </style>

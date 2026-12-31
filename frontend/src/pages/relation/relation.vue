@@ -191,7 +191,6 @@ import RelationContactList from '@/components/relation/RelationContactList.vue'
 import RelationPersonDrawer from '@/components/relation/RelationPersonDrawer.vue'
 import RelationInsightPanel from '@/components/relation/RelationInsightPanel.vue'
 import RelationStarSearch from '@/components/relation/RelationStarSearch.vue'
-import { MOCK_RELATION_CONTACTS } from '@/data/mockRelations'
 import type { RelationContact, RelationViewMode } from '@/types/relation'
 import {
   INTIMACY_LEGEND,
@@ -214,7 +213,7 @@ function intimacyFunLabel(label: string): string {
 
 const WIDE_BREAKPOINT = 768
 
-const contacts = ref<RelationContact[]>([...MOCK_RELATION_CONTACTS])
+const contacts = ref<RelationContact[]>([])
 const viewMode = ref<RelationViewMode>('graph')
 /** 图谱 / 列表高亮 */
 const insightFocusId = ref<string | null>(null)

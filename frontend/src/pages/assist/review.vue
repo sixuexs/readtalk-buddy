@@ -80,6 +80,9 @@
         </view>
       </view>
 
+      <!-- 评分后下一步：按本场最低子技能推荐（专项练习场次由上方焦点卡承接） -->
+      <NextStepCard v-if="!focusInfo" :sub-scores="evaluation?.subScores" />
+
       <!-- AI 评语 -->
       <view class="comment-card">
         <view class="comment-card__header">
@@ -166,6 +169,7 @@ import { getHistory, scoreConversation, saveSelfReview } from '@/api/simulation'
 import { getPlanRecommendation } from '@/api/plan'
 import { setSimFocus } from '@/store/simFocus'
 import EvidenceCard from '@/components/plan/EvidenceCard.vue'
+import NextStepCard from '@/components/plan/NextStepCard.vue'
 import type { EvaluationSummary, FocusComparison } from '@/types/simulation'
 
 // 预设状态标签（对齐评价体系 self_state 词表）

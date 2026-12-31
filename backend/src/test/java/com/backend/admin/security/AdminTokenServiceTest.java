@@ -64,4 +64,28 @@ class AdminTokenServiceTest {
         assertEquals(Optional.empty(), service.verify("payload."));
         assertEquals(Optional.empty(), service.verify("!!!.###"));
     }
+
+    @Test
+    void tokenCarriesVersionClaim() {
+        // 默认签发 v=0；显式版本号随 payload 一起被签名保护
+        assertEquals(0, service.verifyClaims(service.issue("admin").token()).orElseThrow().tokenVersion());
+        AdminTokenService.IssuedToken v3 = service.issueWithVersion("admin", 3);
+        AdminTokenService.Claims claims = service.verifyClaims(v3.token()).orElseThrow();
+        assertEquals("admin", claims.username());
+        assertEquals(3, claims.tokenVersion());
+
+        // 篡改版本号（改 payload）签名校验失败
+        String[] parts = v3.token().split("\\.");
+        String payload = new String(java.util.Base64.getUrlDecoder().decode(parts[0]));
+        String tampered = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(payload.replace("\"v\":3", "\"v\":2").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(Optional.empty(), service.verifyClaims(tampered + "." + parts[1]));
+    }
+
+    @Test
+    void blankSecretRejectedAtConstruction() {
+        // 不再有硬编码兜底密钥：未配置 admin.auth.secret 时拒绝创建
+        assertThrows(IllegalStateException.class, () -> new AdminTokenService("", 12));
+        assertThrows(IllegalStateException.class, () -> new AdminTokenService("   ", 12));
+    }
 }

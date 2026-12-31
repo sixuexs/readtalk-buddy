@@ -23,6 +23,9 @@ public class ContactDocument {
     @Id
     private String id;                          // 自动生成
 
+    /** 所属用户 ID（多用户隔离；历史数据启动时回填为 1）。 */
+    private Long userId;
+
     // 基本信息
     private String name;                        // 姓名
     private String relationType;                // 关系类型：家人/朋友/同事/同学

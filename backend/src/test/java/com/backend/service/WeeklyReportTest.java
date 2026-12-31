@@ -37,7 +37,7 @@ class WeeklyReportTest {
 
         RptPlanService(TrainingPlanRepository planRepo, ConversationRepository convRepo,
                        UserProfileRepository profRepo, WeeklyReportRepository weeklyRepo) {
-            super(planRepo, convRepo, profRepo, weeklyRepo, new PlanStatsService(), null);
+            super(planRepo, convRepo, profRepo, weeklyRepo, new PlanStatsService(), null, null);
         }
 
         @Override
@@ -68,7 +68,7 @@ class WeeklyReportTest {
         Map<String, Function<Object[], Object>> profImpls = new HashMap<>();
         UserProfileDocument p = new UserProfileDocument();
         p.setAssessment("平稳");
-        profImpls.put("findDefault", a -> Optional.of(p));
+        profImpls.put("findByUserId", a -> Optional.of(p));
         UserProfileRepository profRepo = fake(UserProfileRepository.class, profImpls, new ArrayList<>());
 
         Map<String, Function<Object[], Object>> planImpls = new HashMap<>();

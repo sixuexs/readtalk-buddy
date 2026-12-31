@@ -81,6 +81,9 @@
         </view>
       </view>
 
+      <!-- 评分后下一步建议（按本场最低子技能推荐） -->
+      <NextStepCard v-if="evaluation" :sub-scores="evaluation.subScores" />
+
       <!-- 聊天分割线 -->
       <view class="chat-divider">
         <view class="chat-divider__line" />
@@ -131,6 +134,7 @@
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { getHistory, scoreConversation } from '@/api/simulation'
+import NextStepCard from '@/components/plan/NextStepCard.vue'
 import type { Message, EvaluationSummary } from '@/types/simulation'
 
 const messages = ref<Message[]>([])
@@ -139,56 +143,11 @@ const evaluation = ref<EvaluationSummary | null>(null)
 const scoring = ref(false)
 let currentSessionId = ''
 
-// 保留 mock 数据作为开发时的 fallback（后端无评分时使用）
-const mockMessagesMap: Record<string, { score: number; messages: Message[] }> = {
-  'demo-1': {
-    score: 85,
-    messages: [
-      { id: 'd1-1', role: 'other', avatar: '', content: '你好呀！很高兴认识你，你是第一次参加这种活动吗？', timestamp: Date.now() - 600000 },
-      { id: 'd1-2', role: 'self', avatar: '', content: '你好！是的，第一次来，有点紧张哈哈。', timestamp: Date.now() - 540000 },
-      { id: 'd1-3', role: 'other', avatar: '', content: '别紧张，大家都很友好的。你平时喜欢做什么呀？', timestamp: Date.now() - 480000 },
-      { id: 'd1-4', role: 'self', avatar: '', content: '我比较喜欢看书和跑步，最近在看一本很有意思的小说。', timestamp: Date.now() - 420000 },
-      { id: 'd1-5', role: 'other', avatar: '', content: '听起来很棒！是什么类型的小说？我也想找点新书看。', timestamp: Date.now() - 360000 },
-      { id: 'd1-6', role: 'self', avatar: '', content: '是悬疑推理类的，剧情很紧凑，推荐给你！', timestamp: Date.now() - 300000 },
-    ],
-  },
-  'demo-2': {
-    score: 72,
-    messages: [
-      { id: 'd2-1', role: 'other', avatar: '', content: '小李，关于这个项目的进度，我想和你确认一下。', timestamp: Date.now() - 900000 },
-      { id: 'd2-2', role: 'self', avatar: '', content: '好的，您说。目前前端部分已经完成了 80%。', timestamp: Date.now() - 840000 },
-      { id: 'd2-3', role: 'other', avatar: '', content: '那后端接口部分呢？有没有遇到什么阻塞？', timestamp: Date.now() - 780000 },
-      { id: 'd2-4', role: 'self', avatar: '', content: '接口部分还在联调，预计明天可以全部完成。', timestamp: Date.now() - 720000 },
-    ],
-  },
-  'demo-3': {
-    score: 91,
-    messages: [
-      { id: 'd3-1', role: 'other', avatar: '', content: '我觉得这个方案有些问题，想和你讨论一下。', timestamp: Date.now() - 1200000 },
-      { id: 'd3-2', role: 'self', avatar: '', content: '好的，我理解你的顾虑，可以先说说具体是哪方面的问题吗？', timestamp: Date.now() - 1140000 },
-      { id: 'd3-3', role: 'other', avatar: '', content: '主要是成本方面，我觉得预算有点超了。', timestamp: Date.now() - 1080000 },
-      { id: 'd3-4', role: 'self', avatar: '', content: '确实，我也注意到了。不过我们可以分阶段执行，先做核心功能，控制初期成本。', timestamp: Date.now() - 1020000 },
-      { id: 'd3-5', role: 'other', avatar: '', content: '这个思路不错，能具体说说第一阶段包含哪些功能吗？', timestamp: Date.now() - 960000 },
-      { id: 'd3-6', role: 'self', avatar: '', content: '第一阶段先做用户注册登录、核心业务流和基础报表，其他功能后续迭代。', timestamp: Date.now() - 900000 },
-      { id: 'd3-7', role: 'other', avatar: '', content: '好的，这样的话我觉得可以接受。谢谢你的耐心解释！', timestamp: Date.now() - 840000 },
-      { id: 'd3-8', role: 'self', avatar: '', content: '没问题，有问题随时沟通！', timestamp: Date.now() - 780000 },
-    ],
-  },
-}
-
 onLoad(async (query: any) => {
   const sessionId = query?.sessionId
   currentSessionId = sessionId
   if (!sessionId) {
     uni.showToast({ title: '参数错误', icon: 'none' })
-    return
-  }
-
-  // 判断是否为 mock 数据（开发时使用）
-  const mockData = mockMessagesMap[sessionId]
-  if (mockData) {
-    score.value = mockData.score
-    messages.value = mockData.messages
     return
   }
 
@@ -203,6 +162,9 @@ onLoad(async (query: any) => {
       if (res.data.evaluation?.score != null) {
         score.value = res.data.evaluation.score
       }
+    } else if (res.code !== 0) {
+      const msg = (res.data as unknown as { message?: string })?.message
+      uni.showToast({ title: msg || '加载失败', icon: 'none' })
     }
   } catch {
     uni.showToast({ title: '加载失败', icon: 'none' })
@@ -218,6 +180,9 @@ const handleScore = async () => {
       score.value = res.data.score
       evaluation.value = res.data.evaluation
       uni.showToast({ title: '评分完成', icon: 'success' })
+    } else {
+      const msg = (res.data as unknown as { message?: string })?.message
+      uni.showToast({ title: msg || '评分失败', icon: 'none' })
     }
   } catch {
     uni.showToast({ title: '评分失败', icon: 'none' })

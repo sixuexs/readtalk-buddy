@@ -2,8 +2,11 @@ package com.backend.agent;
 
 import com.backend.document.ConversationDocument;
 import com.backend.document.UserProfileDocument;
+import com.backend.notification.service.NotificationService;
 import com.backend.repository.ConversationRepository;
 import com.backend.repository.UserProfileRepository;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -23,21 +26,27 @@ public class UserProfileTools {
 
     private static final Logger log = LoggerFactory.getLogger(UserProfileTools.class);
 
+    /** 连续训练里程碑（达到当日发一条站内消息反馈）。 */
+    private static final Set<Integer> STREAK_MILESTONES = Set.of(3, 7, 14, 30, 60, 100);
+
     private final UserProfileRepository profileRepo;
     private final ConversationRepository conversationRepo;
     private final ChatClient chatClient;
+    private final NotificationService notificationService;
 
     public UserProfileTools(UserProfileRepository profileRepo,
                             ConversationRepository conversationRepo,
-                            ChatClient.Builder chatClientBuilder) {
+                            ChatClient.Builder chatClientBuilder,
+                            NotificationService notificationService) {
         this.profileRepo = profileRepo;
         this.conversationRepo = conversationRepo;
         this.chatClient = chatClientBuilder.build();
+        this.notificationService = notificationService;
     }
 
     @Tool(description = "获取用户社交能力画像，包含各维度平均分、趋势数据、优劣势、提升计划")
     public Map<String, Object> getProfile() {
-        var profile = profileRepo.findDefault().orElse(null);
+        var profile = profileRepo.findByUserId(UserContext.currentUserId()).orElse(null);
         if (profile == null) {
             return Map.of("exists", false, "message", "暂无评估数据，先完成几次情景模拟对话吧");
         }
@@ -59,10 +68,12 @@ public class UserProfileTools {
         return result;
     }
 
-    /** 加载所有已评分会话（时间倒序）。 */
+    /** 加载当前用户所有已评分会话（时间倒序）。 */
     private List<ConversationDocument> loadScoredConversations() {
+        long userId = UserContext.currentUserId();
         return conversationRepo.findAllByOrderByCreatedAtDesc()
                 .stream()
+                .filter(d -> UserScope.ownedBy(d.getUserId(), userId))
                 .filter(d -> d.getScore() != null && d.getEvaluation() != null)
                 .collect(Collectors.toList());
     }
@@ -75,12 +86,13 @@ public class UserProfileTools {
      * @param fromScoring streak 仅由评分事件更新（勘误 #5）；手动/评估路径传 false，防误重置连续性
      */
     public UserProfileDocument refreshStats(boolean fromScoring) {
+        long userId = UserContext.currentUserId();
         List<ConversationDocument> scored = loadScoredConversations();
-        UserProfileDocument profile = profileRepo.findDefault().orElseGet(UserProfileDocument::new);
-        profile.setId("default");
-        if (profile.getUserId() == null) {
-            profile.setUserId(1L);  // 单用户模式，与 /api/user 默认 userId 对齐
+        UserProfileDocument profile = profileRepo.findByUserId(userId).orElseGet(UserProfileDocument::new);
+        if (profile.getId() == null || profile.getId().isBlank()) {
+            profile.setId(userId == UserContext.DEFAULT_USER_ID ? "default" : "profile-" + userId);
         }
+        profile.setUserId(userId);
         if (!scored.isEmpty()) {
             double avgClarity = scored.stream().mapToInt(d -> d.getEvaluation().getClarity()).average().orElse(0);
             double avgLogicality = scored.stream().mapToInt(d -> d.getEvaluation().getLogicality()).average().orElse(0);
@@ -132,8 +144,18 @@ public class UserProfileTools {
                     }
                     double last3 = vals.subList(0, 3).stream().mapToInt(Integer::intValue).average().orElse(0);
                     if (applyBadge(profile.getBadges(), s.key(), last3, now)) {
-                        log.info("子技能徽章达成: {} Lv{}", s.key(),
-                                last3 >= com.backend.constant.SubSkillConstants.MASTERY_L2 ? 2 : 1);
+                        int lv = last3 >= com.backend.constant.SubSkillConstants.MASTERY_L2 ? 2 : 1;
+                        log.info("子技能徽章达成: {} Lv{}", s.key(), lv);
+                        if (notificationService != null) {
+                            notificationService.notifyOnce(
+                                    "badge:" + userId + ":" + s.key() + ":" + lv,
+                                    userId,
+                                    "badge",
+                                    "解锁「" + s.cnName() + "」" + (lv >= 2 ? "精通" : "掌握") + "徽章",
+                                    String.format("近 3 场「%s」均分 %.0f，达到%s线（%d 分）",
+                                            s.cnName(), last3, lv >= 2 ? "精通" : "掌握", lv >= 2 ? 90 : 80),
+                                    "/pages/plan/plan?seg=growth");
+                        }
                     }
                 }
             }
@@ -150,6 +172,15 @@ public class UserProfileTools {
                 profile.setStreakDays(st[0]);
                 profile.setBestStreak(st[1]);
                 profile.setLastActiveDate(today);
+                if (notificationService != null && STREAK_MILESTONES.contains(st[0])) {
+                    notificationService.notifyOnce(
+                            "streak:" + userId + ":" + today + ":" + st[0],
+                            userId,
+                            "streak",
+                            "连续训练 " + st[0] + " 天",
+                            "已连续 " + st[0] + " 天完成训练，历史最高 " + st[1] + " 天，保持节奏",
+                            "/pages/plan/plan?seg=growth");
+                }
             }
         }
         profile.setLastUpdated(LocalDateTime.now());

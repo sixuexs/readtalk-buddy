@@ -1,14 +1,13 @@
 package com.backend.admin.service;
 
 import com.backend.admin.model.DashboardOverview;
-import com.backend.document.ContactDocument;
 import com.backend.document.ConversationDocument;
 import com.backend.document.UserProfileDocument;
-import com.backend.repository.ContactRepository;
 import com.backend.repository.ConversationRepository;
 import com.backend.repository.UserProfileRepository;
 import com.backend.repository.VirtualCharacterRepository;
-import com.backend.service.WarningService;
+import com.backend.user.document.UserAccountDocument;
+import com.backend.user.repository.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +16,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -29,28 +27,24 @@ import static org.mockito.Mockito.when;
 class AdminDashboardServiceTest {
 
     private ConversationRepository conversationRepo;
-    private ContactRepository contactRepo;
     private UserProfileRepository userProfileRepo;
     private VirtualCharacterRepository virtualCharacterRepo;
-    private WarningService warningService;
+    private UserAccountRepository userAccountRepo;
     private AdminDashboardService service;
 
     @BeforeEach
     void setUp() {
         conversationRepo = mock(ConversationRepository.class);
-        contactRepo = mock(ContactRepository.class);
         userProfileRepo = mock(UserProfileRepository.class);
         virtualCharacterRepo = mock(VirtualCharacterRepository.class);
-        warningService = mock(WarningService.class);
-        service = new AdminDashboardService(conversationRepo, contactRepo, userProfileRepo,
-                virtualCharacterRepo, warningService);
+        userAccountRepo = mock(UserAccountRepository.class);
+        service = new AdminDashboardService(conversationRepo, userProfileRepo,
+                virtualCharacterRepo, userAccountRepo);
 
         when(conversationRepo.findAll()).thenReturn(List.of());
-        when(contactRepo.findAll()).thenReturn(List.of());
-        when(userProfileRepo.findDefault()).thenReturn(Optional.empty());
+        when(userProfileRepo.findAll()).thenReturn(List.of());
+        when(userAccountRepo.findAll()).thenReturn(List.of());
         when(virtualCharacterRepo.count()).thenReturn(0L);
-        when(warningService.checkAllContacts())
-                .thenReturn(Map.<String, Object>of("warnings", List.of(), "reminders", List.of()));
     }
 
     // ──── 测试 1：空库全零值 ────
@@ -65,9 +59,7 @@ class AdminDashboardServiceTest {
                 () -> assertEquals(0L, overview.getCounts().getConversationsUnscored()),
                 () -> assertEquals(0L, overview.getCounts().getOriginSimulation()),
                 () -> assertEquals(0L, overview.getCounts().getOriginOffline()),
-                () -> assertEquals(0L, overview.getCounts().getContactsTotal()),
                 () -> assertEquals(0L, overview.getCounts().getVirtualCharactersTotal()),
-                () -> assertEquals(0L, overview.getCounts().getWarningsTotal()),
                 () -> assertEquals(0.0, overview.getScore().getOverallAvg(), 1e-9),
                 () -> assertEquals(0.0, overview.getScore().getDimensionAvgs().getClarity(), 1e-9),
                 () -> assertEquals(0.0, overview.getScore().getDimensionAvgs().getLogicality(), 1e-9),
@@ -80,15 +72,11 @@ class AdminDashboardServiceTest {
                 () -> assertEquals(16, overview.getSubSkills().size()),
                 () -> assertTrue(overview.getSubSkills().stream()
                         .allMatch(s -> s.getAvg() == null && s.getSampleCount() == 0)),
-                () -> assertEquals(List.of("0-39", "40-69", "70-100"),
-                        labels(overview.getIntimacyDistribution())),
                 () -> assertEquals(0, overview.getGrowth().getStreakDays()),
                 () -> assertEquals(0, overview.getGrowth().getBestStreak()),
                 () -> assertEquals(0, overview.getGrowth().getBadgesCount()));
         // 分布桶 count 全为 0
         overview.getScore().getDistribution()
-                .forEach(bucket -> assertEquals(0L, bucket.getCount()));
-        overview.getIntimacyDistribution()
                 .forEach(bucket -> assertEquals(0L, bucket.getCount()));
     }
 
@@ -185,7 +173,7 @@ class AdminDashboardServiceTest {
         UserProfileDocument profile = new UserProfileDocument();
         profile.setSubSkillAverages(Map.of("filler_control", 82, "active_questioning", 65));
         profile.setSubSkillSampleCount(Map.of("filler_control", 3));
-        when(userProfileRepo.findDefault()).thenReturn(Optional.of(profile));
+        when(userProfileRepo.findAll()).thenReturn(List.of(profile));
 
         List<DashboardOverview.SubSkillStat> subSkills = service.overview().getSubSkills();
 
@@ -204,16 +192,11 @@ class AdminDashboardServiceTest {
         assertEquals(14, subSkills.stream().filter(s -> s.getAvg() == null).count());
     }
 
-    // ──── 测试 6：联系人亲密度分布 / 预警数 / 虚拟角色数 / 成长区 ────
+    // ──── 测试 6：虚拟角色数 / 成长区 ────
 
     @Test
-    void contactsIntimacyDistributionWarningsAndGrowth() {
-        when(contactRepo.findAll()).thenReturn(List.of(
-                contact("c1", 10), contact("c2", 45), contact("c3", 88)));
+    void virtualCharactersAndGrowth() {
         when(virtualCharacterRepo.count()).thenReturn(4L);
-        when(warningService.checkAllContacts()).thenReturn(Map.<String, Object>of(
-                "warnings", List.of(Map.of("contactId", "c1"), Map.of("contactId", "c2")),
-                "reminders", List.of()));
 
         UserProfileDocument profile = new UserProfileDocument();
         profile.setStreakDays(5);
@@ -221,33 +204,15 @@ class AdminDashboardServiceTest {
         profile.setBadges(List.of(
                 new UserProfileDocument.BadgeRecord("filler_control", 1, null, null),
                 new UserProfileDocument.BadgeRecord("paraphrase", 2, null, null)));
-        when(userProfileRepo.findDefault()).thenReturn(Optional.of(profile));
+        when(userProfileRepo.findAll()).thenReturn(List.of(profile));
 
         DashboardOverview overview = service.overview();
 
         assertAll(
-                () -> assertEquals(3L, overview.getCounts().getContactsTotal()),
                 () -> assertEquals(4L, overview.getCounts().getVirtualCharactersTotal()),
-                () -> assertEquals(2L, overview.getCounts().getWarningsTotal()),
                 () -> assertEquals(5, overview.getGrowth().getStreakDays()),
                 () -> assertEquals(9, overview.getGrowth().getBestStreak()),
                 () -> assertEquals(2, overview.getGrowth().getBadgesCount()));
-
-        assertAll(
-                () -> assertEquals(1L, overview.getIntimacyDistribution().get(0).getCount()),
-                () -> assertEquals(1L, overview.getIntimacyDistribution().get(1).getCount()),
-                () -> assertEquals(1L, overview.getIntimacyDistribution().get(2).getCount()));
-    }
-
-    // ──── 测试 7：预警服务异常降级为 0 ────
-
-    @Test
-    void warningServiceFailureFallsBackToZeroWarnings() {
-        when(warningService.checkAllContacts()).thenThrow(new RuntimeException("mongo down"));
-
-        DashboardOverview overview = service.overview();
-
-        assertEquals(0L, overview.getCounts().getWarningsTotal());
     }
 
     // ──── 测试 8：evaluation 为 null 的已评分会话计入总分但不计入维度均值 ────
@@ -266,6 +231,50 @@ class AdminDashboardServiceTest {
                 () -> assertEquals(0L, overview.getScore().getDistribution().get(0).getCount()),
                 () -> assertEquals(1L, overview.getScore().getDistribution().get(3).getCount()),
                 () -> assertEquals(1, overview.getScore().getTrend().size()));
+    }
+
+    // ──── 测试 9：多用户聚合（用户计数 / 子技能跨用户均值 / 成长区求和取最大） ────
+
+    @Test
+    void aggregatesUsersAndMultiUserProfiles() {
+        UserAccountDocument enabled = new UserAccountDocument();
+        enabled.setId(1L);
+        enabled.setEnabled(true);
+        UserAccountDocument disabled = new UserAccountDocument();
+        disabled.setId(2L);
+        disabled.setEnabled(false);
+        when(userAccountRepo.findAll()).thenReturn(List.of(enabled, disabled));
+
+        UserProfileDocument p1 = new UserProfileDocument();
+        p1.setUserId(1L);
+        p1.setSubSkillAverages(Map.of("filler_control", 80));
+        p1.setSubSkillSampleCount(Map.of("filler_control", 3));
+        p1.setStreakDays(2);
+        p1.setBestStreak(5);
+        p1.setBadges(List.of(new UserProfileDocument.BadgeRecord("filler_control", 1, null, null)));
+        UserProfileDocument p2 = new UserProfileDocument();
+        p2.setUserId(2L);
+        p2.setSubSkillAverages(Map.of("filler_control", 90, "paraphrase", 70));
+        p2.setSubSkillSampleCount(Map.of("filler_control", 4, "paraphrase", 2));
+        p2.setStreakDays(3);
+        p2.setBestStreak(7);
+        p2.setBadges(List.of(
+                new UserProfileDocument.BadgeRecord("filler_control", 2, null, null),
+                new UserProfileDocument.BadgeRecord("paraphrase", 1, null, null)));
+        when(userProfileRepo.findAll()).thenReturn(List.of(p1, p2));
+
+        DashboardOverview overview = service.overview();
+
+        assertAll(
+                () -> assertEquals(2L, overview.getCounts().getUsersTotal()),
+                () -> assertEquals(1L, overview.getCounts().getUsersEnabled()),
+                () -> assertEquals(85, findSubSkill(overview.getSubSkills(), "filler_control").getAvg().intValue()),
+                () -> assertEquals(7, findSubSkill(overview.getSubSkills(), "filler_control").getSampleCount()),
+                () -> assertEquals(70, findSubSkill(overview.getSubSkills(), "paraphrase").getAvg().intValue()),
+                () -> assertEquals(2, findSubSkill(overview.getSubSkills(), "paraphrase").getSampleCount()),
+                () -> assertEquals(5, overview.getGrowth().getStreakDays()),
+                () -> assertEquals(7, overview.getGrowth().getBestStreak()),
+                () -> assertEquals(3, overview.getGrowth().getBadgesCount()));
     }
 
     // ──── 夹具 ────
@@ -305,13 +314,6 @@ class AdminDashboardServiceTest {
         return doc;
     }
 
-    private static ContactDocument contact(String id, int intimacy) {
-        ContactDocument contact = new ContactDocument();
-        contact.setId(id);
-        contact.setName("联系人-" + id);
-        contact.setIntimacy(intimacy);
-        return contact;
-    }
 
     private static List<String> labels(List<DashboardOverview.Bucket> buckets) {
         return buckets.stream().map(DashboardOverview.Bucket::getLabel).toList();

@@ -459,7 +459,7 @@ function goSimulation() {
 // ── 加载 ──
 async function loadProfile() {
   try {
-    const res = await getAbilityProfile(1)
+    const res = await getAbilityProfile()
     if (res.code === 0 && res.data && res.data.totalSessions > 0) {
       profile.value = res.data
       viewMode.value = 'normal'
@@ -471,7 +471,11 @@ async function loadProfile() {
   }
 }
 
-onLoad(() => {
+onLoad((query?: { seg?: string }) => {
+  // 站内消息可直达指定分段（如周报/徽章消息 → /pages/plan/plan?seg=growth）
+  if (query?.seg === 'today' || query?.seg === 'diag' || query?.seg === 'growth') {
+    seg.value = query.seg
+  }
   loadProfile()
   loadPlan()
   loadReports()

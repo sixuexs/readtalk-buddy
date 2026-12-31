@@ -1,6 +1,5 @@
-/** 用户档案信息 */
+/** 用户档案信息（表单模型；当前用户由登录 token 决定，不再携带 userId） */
 export interface UserProfile {
-  userId: number
   displayName: string
   biography: string
   status: string
@@ -10,9 +9,8 @@ export interface UserProfile {
   labels: string[]
 }
 
-/** PUT /api/user/profile 请求体 */
+/** PUT /api/user/profile 请求体（当前用户取自 token） */
 export interface UpdateProfileReq {
-  userId: number
   displayName: string
   biography: string
   status: string
@@ -96,9 +94,8 @@ export interface GoalSubmission {
   at: string
 }
 
-/** PUT /api/user/profile/weekly-goals 请求/响应体 */
+/** PUT /api/user/profile/weekly-goals 请求/响应体（当前用户取自 token） */
 export interface WeeklyGoalsStatusReq {
-  userId: number
   status: boolean[]
   submissions?: GoalSubmissionInput[]
 }

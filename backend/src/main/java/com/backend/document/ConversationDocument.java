@@ -35,9 +35,8 @@ public class ConversationDocument {
     private String relatedContactId;
 
     /**
-     * 所属用户 ID（读侧字段）。
-     *
-     * TODO[多用户]: 写入路径补充此字段后，仓库查询补 userId 过滤。
+     * 所属用户 ID（写入时取 UserContext.currentUserId()；查询按此字段隔离）。
+     * 历史文档为 null，启动时 backfill 为 1。
      */
     private Long userId;
 

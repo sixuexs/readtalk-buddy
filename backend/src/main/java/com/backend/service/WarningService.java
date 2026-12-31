@@ -29,12 +29,17 @@ public class WarningService {
 
     private final ContactRepository contactRepo;
 
-    /** 全量扫描，返回提醒 + 预警两个列表。 */
+    /** 全量扫描（管理端 / 系统视角），返回提醒 + 预警两个列表。 */
     public Map<String, Object> checkAllContacts() {
+        return checkContacts(contactRepo.findAll());
+    }
+
+    /** 扫描指定联系人集合（用户端传入当前用户的联系人），返回提醒 + 预警两个列表。 */
+    public Map<String, Object> checkContacts(List<ContactDocument> contacts) {
         List<Map<String, Object>> reminders = new ArrayList<>();
         List<Map<String, Object>> warnings = new ArrayList<>();
 
-        for (var contact : contactRepo.findAll()) {
+        for (var contact : contacts) {
             // 生日提醒
             if (contact.getBirthday() != null) {
                 LocalDate today = LocalDate.now();

@@ -1,0 +1,38 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 72, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', top: 0, left: 60, width: 1160, height: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#FFFFFF' }}>06 管理后台功能：内容配置与平台治理</Text>
+    <Text style={{ fontSize: 16, color: '#E8EFF8' }}>本人负责</Text>
+  </Box>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 28, height: 540 }}>
+    <Box style={{ width: 568, height: 540, gap: 10 }}>
+      <Box style={{ width: 568, height: 44, padding: '0 16', background: '#E8EFF8', borderLeft: '4px solid #1E4FA8', flexDirection: 'row', alignItems: 'center' }}>
+        <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C' }}>内容配置</Text>
+      </Box>
+      <Image src='assets/admin_characters.png' style={{ width: 568, height: 320, objectFit: 'cover', borderRadius: 6, border: '1px solid #D6DCE5' }} />
+      <Box style={{ width: 568, height: 150, padding: 16, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, gap: 8 }}>
+        <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.4 }}>· 维护虚拟人物库：姓名、性格、兴趣、标签与简介</Text>
+        <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.4 }}>· 配置情景模拟的「对话主题」与「对方性格」</Text>
+        <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.4 }}>· 调整排序与启用状态，保存后即时生效</Text>
+      </Box>
+    </Box>
+
+    <Box style={{ width: 568, height: 540, gap: 10 }}>
+      <Box style={{ width: 568, height: 44, padding: '0 16', background: '#E8EFF8', borderLeft: '4px solid #1E4FA8', flexDirection: 'row', alignItems: 'center' }}>
+        <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C' }}>平台治理</Text>
+      </Box>
+      <Image src='assets/admin_governance.png' style={{ width: 568, height: 320, objectFit: 'cover', borderRadius: 6, border: '1px solid #D6DCE5' }} />
+      <Box style={{ width: 568, height: 150, padding: 16, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, gap: 8 }}>
+        <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.4 }}>· 按管理员、动作类型与时间范围筛选日志</Text>
+        <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.4 }}>· 展示操作时间、动作、对象、详情与 IP 地址</Text>
+        <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.4 }}>· 分页浏览登录、启停与内容变更等操作记录</Text>
+      </Box>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, bottom: 20, width: 1160, height: 24, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 15, color: '#4A5568' }}>阅谈智伴 · Java Web 应用开发与系统集成</Text>
+    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>07 / 08</Text>
+  </Box>
+</Slide>

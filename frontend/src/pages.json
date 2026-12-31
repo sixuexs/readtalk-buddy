@@ -92,6 +92,13 @@
 			"style": {
 				"navigationBarTitleText": "提升计划"
 			}
+		},
+		{
+			"path": "pages/messages/messages",
+			"style": {
+				"navigationBarTitleText": "消息中心",
+				"enablePullDownRefresh": true
+			}
 		}
 	],
 	"tabBar": {

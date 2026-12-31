@@ -14,68 +14,79 @@
       <text class="app-slogan">让每一次交谈，都更从容</text>
     </view>
 
-    <!-- 登录卡片 -->
+    <!-- 登录 / 注册卡片 -->
     <view class="card">
-      <!-- 登录方式切换 -->
+      <!-- 方式切换 -->
       <view class="tabs">
-        <view class="tab" @tap="switchMode('password')">
-          <text class="tab-text" :class="{ 'tab-text--active': mode === 'password' }">密码登录</text>
+        <view class="tab" @tap="switchMode('login')">
+          <text class="tab-text" :class="{ 'tab-text--active': mode === 'login' }">登录</text>
         </view>
-        <view class="tab" @tap="switchMode('code')">
-          <text class="tab-text" :class="{ 'tab-text--active': mode === 'code' }">验证码登录</text>
+        <view class="tab" @tap="switchMode('register')">
+          <text class="tab-text" :class="{ 'tab-text--active': mode === 'register' }">注册</text>
         </view>
-        <view class="tab-indicator" :class="{ 'tab-indicator--right': mode === 'code' }" />
+        <view class="tab-indicator" :class="{ 'tab-indicator--right': mode === 'register' }" />
       </view>
 
-      <!-- 账号输入 -->
+      <!-- 用户名 -->
       <view class="field">
         <text class="field-icon">👤</text>
         <input
           class="field-input"
-          v-model="account"
+          v-model="username"
           type="text"
           :maxlength="20"
-          placeholder="请输入手机号"
+          :placeholder="mode === 'login' ? '请输入用户名' : '用户名（3-20位字母/数字/下划线）'"
           placeholder-style="color:#B6C0CB;font-size:27rpx"
-          @confirm="handleLogin"
+          @confirm="handleSubmit"
         />
-        <text v-if="account" class="field-clear" @tap="account = ''">✕</text>
+        <text v-if="username" class="field-clear" @tap="username = ''">✕</text>
       </view>
 
-      <!-- 密码输入 -->
-      <view v-if="mode === 'password'" class="field">
+      <!-- 昵称（仅注册） -->
+      <view v-if="mode === 'register'" class="field">
+        <text class="field-icon">🏷</text>
+        <input
+          class="field-input"
+          v-model="nickname"
+          type="text"
+          :maxlength="20"
+          placeholder="昵称（选填，默认同用户名）"
+          placeholder-style="color:#B6C0CB;font-size:27rpx"
+          @confirm="handleSubmit"
+        />
+      </view>
+
+      <!-- 密码 -->
+      <view class="field">
         <text class="field-icon">🔒</text>
         <input
           class="field-input"
           v-model="password"
           :password="!showPassword"
-          :maxlength="20"
-          placeholder="请输入密码"
+          :maxlength="64"
+          :placeholder="mode === 'login' ? '请输入密码' : '请设置密码（6-64位）'"
           placeholder-style="color:#B6C0CB;font-size:27rpx"
-          @confirm="handleLogin"
+          @confirm="handleSubmit"
         />
         <text class="field-eye" @tap="showPassword = !showPassword">{{ showPassword ? '🙈' : '👁' }}</text>
       </view>
 
-      <!-- 验证码输入 -->
-      <view v-else class="field">
-        <text class="field-icon">🔑</text>
+      <!-- 确认密码（仅注册） -->
+      <view v-if="mode === 'register'" class="field">
+        <text class="field-icon">🔐</text>
         <input
           class="field-input"
-          v-model="code"
-          type="number"
-          :maxlength="6"
-          placeholder="请输入验证码"
+          v-model="confirmPassword"
+          :password="!showPassword"
+          :maxlength="64"
+          placeholder="请再次输入密码"
           placeholder-style="color:#B6C0CB;font-size:27rpx"
-          @confirm="handleLogin"
+          @confirm="handleSubmit"
         />
-        <text class="code-btn" :class="{ 'code-btn--off': counting > 0 }" @tap="sendCode">
-          {{ counting > 0 ? counting + 's 后重发' : '获取验证码' }}
-        </text>
       </view>
 
-      <!-- 记住账号 / 忘记密码 -->
-      <view class="row-between">
+      <!-- 记住账号 / 忘记密码（仅登录） -->
+      <view v-if="mode === 'login'" class="row-between">
         <view class="remember" @tap="remember = !remember">
           <view class="checkbox" :class="{ 'checkbox--on': remember }">
             <text v-if="remember" class="checkbox-tick">✓</text>
@@ -84,15 +95,18 @@
         </view>
         <text class="link" @tap="onForgot">忘记密码？</text>
       </view>
+      <view v-else class="tip-row">
+        <text class="tip-text">注册成功后将自动登录，并为你创建独立的数据空间</text>
+      </view>
 
-      <!-- 登录按钮 -->
+      <!-- 提交按钮 -->
       <view
         class="submit-btn"
         :class="{ 'submit-btn--disabled': !canSubmit || submitting }"
-        @tap="handleLogin"
+        @tap="handleSubmit"
       >
         <view v-if="submitting" class="submit-spinner" />
-        <text class="submit-text">{{ submitting ? '登录中…' : '登 录' }}</text>
+        <text class="submit-text">{{ submitText }}</text>
       </view>
 
       <!-- 协议勾选 -->
@@ -109,23 +123,12 @@
       </view>
     </view>
 
-    <!-- 其他登录方式 -->
-    <view class="other">
-      <view class="divider-row">
-        <view class="line" />
-        <text class="divider-text">其他方式</text>
-        <view class="line" />
-      </view>
-      <view class="other-btns">
-        <view class="other-btn" @tap="thirdPartyLogin('微信登录')">
-          <text class="other-icon">💬</text>
-          <text class="other-text">微信登录</text>
-        </view>
-        <view class="other-btn" @tap="thirdPartyLogin('游客体验')">
-          <text class="other-icon">🚀</text>
-          <text class="other-text">游客体验</text>
-        </view>
-      </view>
+    <!-- 切换登录/注册 -->
+    <view class="switch-row">
+      <text class="switch-text">{{ mode === 'login' ? '还没有账号？' : '已有账号？' }}</text>
+      <text class="switch-link" @tap="switchMode(mode === 'login' ? 'register' : 'login')">
+        {{ mode === 'login' ? '立即注册' : '去登录' }}
+      </text>
     </view>
 
     <text class="footer-tip">阅谈智伴 · 版本 V1.0</text>
@@ -133,144 +136,127 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onUnmounted } from 'vue'
+import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { saveAuthUser, getAuthUser, maskAccount } from '@/utils/auth'
+import { loginApi, registerApi, isAuthLoginData, authErrorOf } from '@/api/auth'
+import { saveAuthSession, saveRememberedAccount, getRememberedAccount, isLoggedIn } from '@/utils/auth'
 
-type LoginMode = 'password' | 'code'
+type AuthMode = 'login' | 'register'
 
-const mode = ref<LoginMode>('password')
-const account = ref('')
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/
+const PASSWORD_MIN = 6
+const PASSWORD_MAX = 64
+
+const mode = ref<AuthMode>('login')
+const username = ref('')
+const nickname = ref('')
 const password = ref('')
-const code = ref('')
+const confirmPassword = ref('')
 const showPassword = ref(false)
 const remember = ref(true)
 const agreed = ref(true)
 const submitting = ref(false)
 
-/** 验证码倒计时（秒），0 表示可发送 */
-const counting = ref(0)
-let timer: ReturnType<typeof setInterval> | null = null
-
-/** 记住的账号回填 */
 onLoad(() => {
-  const last = getAuthUser()
-  if (last?.account) {
-    account.value = last.account
+  // 已登录（会话未过期）直接进入首页
+  if (isLoggedIn()) {
+    uni.switchTab({ url: '/pages/home/home' })
+    return
+  }
+  const remembered = getRememberedAccount()
+  if (remembered) {
+    username.value = remembered
+    remember.value = true
   }
 })
 
-onUnmounted(() => {
-  if (timer) {
-    clearInterval(timer)
-    timer = null
-  }
-})
-
-/** 手机号校验：11 位手机号，或 2 位以上账号（演示版放宽） */
-const accountValid = computed(() => {
-  const a = account.value.trim()
-  if (!a) return false
-  if (/^\d+$/.test(a)) return /^1[3-9]\d{9}$/.test(a)
-  return a.length >= 2
+const usernameValid = computed(() => USERNAME_RE.test(username.value.trim()))
+const passwordValid = computed(() => {
+  const len = password.value.length
+  return len >= PASSWORD_MIN && len <= PASSWORD_MAX
 })
 
 const canSubmit = computed(() => {
-  if (!accountValid.value) return false
-  return mode.value === 'password' ? password.value.length > 0 : code.value.length >= 4
+  if (mode.value === 'login') {
+    return username.value.trim().length > 0 && password.value.length > 0
+  }
+  return usernameValid.value && passwordValid.value && confirmPassword.value === password.value
 })
 
-function switchMode(m: LoginMode) {
-  if (mode.value === m) return
-  mode.value = m
+const submitText = computed(() => {
+  if (submitting.value) return mode.value === 'login' ? '登录中…' : '注册中…'
+  return mode.value === 'login' ? '登 录' : '注册并登录'
+})
+
+function toast(title: string) {
+  uni.showToast({ title, icon: 'none', duration: 2200 })
 }
 
-function sendCode() {
-  if (counting.value > 0) return
-  if (!accountValid.value) {
-    uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
-    return
-  }
-  // 演示版：不请求后端，直接开始倒计时，任意 4~6 位数字可登录
-  counting.value = 60
-  timer = setInterval(() => {
-    counting.value -= 1
-    if (counting.value <= 0 && timer) {
-      clearInterval(timer)
-      timer = null
-    }
-  }, 1000)
-  uni.showToast({ title: '验证码已发送（演示）', icon: 'none' })
+function switchMode(m: AuthMode) {
+  if (mode.value === m || submitting.value) return
+  mode.value = m
+  password.value = ''
+  confirmPassword.value = ''
+  showPassword.value = false
 }
 
 function onForgot() {
-  uni.showToast({ title: '演示版暂不支持找回密码', icon: 'none' })
+  toast('暂不支持找回密码，请联系管理员')
 }
 
 function onAgreement(name: string) {
-  uni.showToast({ title: `${name}（演示占位）`, icon: 'none' })
+  toast(`${name}（演示占位）`)
 }
 
-/** 写入登录态并进入首页 */
-function finishLogin(nickname: string, method: string, avatar = '🐱') {
-  const acc = account.value.trim() || 'guest'
-  saveAuthUser({
-    account: acc,
-    nickname,
-    avatar,
-    method,
-    loginAt: Date.now(),
-  })
-  uni.showToast({ title: '登录成功', icon: 'success' })
-  setTimeout(() => {
-    uni.switchTab({ url: '/pages/home/home' })
-  }, 400)
-}
-
-async function handleLogin() {
+async function handleSubmit() {
   if (submitting.value) return
-  if (!accountValid.value) {
-    uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
-    return
-  }
-  if (mode.value === 'password' && !password.value) {
-    uni.showToast({ title: '请输入密码', icon: 'none' })
-    return
-  }
-  if (mode.value === 'code' && code.value.length < 4) {
-    uni.showToast({ title: '请输入验证码', icon: 'none' })
-    return
-  }
   if (!agreed.value) {
-    uni.showToast({ title: '请先阅读并同意用户协议', icon: 'none' })
+    toast('请先阅读并同意用户协议')
     return
+  }
+  if (mode.value === 'login') {
+    if (!username.value.trim() || !password.value) {
+      toast('请输入用户名和密码')
+      return
+    }
+  } else {
+    if (!usernameValid.value) {
+      toast('用户名需为 3-20 位字母、数字或下划线')
+      return
+    }
+    if (!passwordValid.value) {
+      toast(`密码长度需为 ${PASSWORD_MIN}-${PASSWORD_MAX} 位`)
+      return
+    }
+    if (password.value !== confirmPassword.value) {
+      toast('两次输入的密码不一致')
+      return
+    }
   }
 
+  const name = username.value.trim()
   submitting.value = true
-  // 演示版：本地模拟请求耗时，不做真实校验
-  await new Promise((resolve) => setTimeout(resolve, 600))
-  submitting.value = false
+  try {
+    const res =
+      mode.value === 'login'
+        ? await loginApi(name, password.value)
+        : await registerApi(name, password.value, nickname.value.trim())
 
-  const nickname = accountValid.value
-    ? `书友${maskAccount(account.value.trim()).slice(-4)}`
-    : '书友'
-  finishLogin(nickname, mode.value)
-}
-
-/** 第三方 / 游客登录：均为本地模拟 */
-function thirdPartyLogin(label: string) {
-  if (submitting.value) return
-  if (!agreed.value) {
-    uni.showToast({ title: '请先阅读并同意用户协议', icon: 'none' })
-    return
+    if (res.code === 0 && isAuthLoginData(res.data)) {
+      saveAuthSession(res.data)
+      saveRememberedAccount(remember.value ? name : '')
+      uni.showToast({ title: mode.value === 'login' ? '登录成功' : '注册成功', icon: 'success' })
+      setTimeout(() => {
+        uni.switchTab({ url: '/pages/home/home' })
+      }, 350)
+      return
+    }
+    toast(authErrorOf(res, mode.value === 'login' ? '登录失败，请稍后重试' : '注册失败，请稍后重试'))
+  } catch {
+    toast('网络异常，请检查后端服务后重试')
+  } finally {
+    submitting.value = false
   }
-  if (label === '游客体验') {
-    account.value = 'guest'
-    finishLogin('游客', 'guest', '🚀')
-    return
-  }
-  account.value = 'wechat_user'
-  finishLogin('微信书友', 'wechat', '💬')
 }
 </script>
 
@@ -436,17 +422,6 @@ function thirdPartyLogin(label: string) {
   padding: 8rpx 0 8rpx 16rpx;
   line-height: 1;
 }
-.code-btn {
-  font-size: 25rpx;
-  color: #3b6fd4;
-  font-weight: 600;
-  padding-left: 16rpx;
-  white-space: nowrap;
-}
-.code-btn--off {
-  color: #b6c0cb;
-  font-weight: 400;
-}
 
 /* 记住账号 / 忘记密码 */
 .row-between {
@@ -496,8 +471,15 @@ function thirdPartyLogin(label: string) {
   font-size: 24rpx;
   color: #3b6fd4;
 }
+.tip-row {
+  margin: 4rpx 0 32rpx;
+}
+.tip-text {
+  font-size: 23rpx;
+  color: #8e9dab;
+}
 
-/* 登录按钮 */
+/* 提交按钮 */
 .submit-btn {
   height: 100rpx;
   border-radius: 50rpx;
@@ -549,52 +531,23 @@ function thirdPartyLogin(label: string) {
   color: #3b6fd4;
 }
 
-/* ===== 其他方式 ===== */
-.other {
+/* 切换登录 / 注册 */
+.switch-row {
   position: relative;
-  margin-top: 56rpx;
-}
-.divider-row {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-}
-.line {
-  flex: 1;
-  height: 1rpx;
-  background: #e2e8f0;
-}
-.divider-text {
-  font-size: 22rpx;
-  color: #a8b4c0;
-}
-.other-btns {
-  display: flex;
-  gap: 24rpx;
-  margin-top: 32rpx;
-}
-.other-btn {
-  flex: 1;
-  height: 92rpx;
-  border-radius: 24rpx;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1rpx solid #e6ecf4;
+  margin-top: 44rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10rpx;
-  box-shadow: 0 4rpx 16rpx rgba(59, 111, 212, 0.06);
+  gap: 8rpx;
 }
-.other-btn:active {
-  background: #f4f8ff;
+.switch-text {
+  font-size: 25rpx;
+  color: #8e9dab;
 }
-.other-icon {
-  font-size: 30rpx;
-  line-height: 1;
-}
-.other-text {
+.switch-link {
   font-size: 26rpx;
-  color: #5c6b7a;
+  color: #3b6fd4;
+  font-weight: 600;
 }
 
 /* 底部提示 */

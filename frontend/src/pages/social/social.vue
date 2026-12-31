@@ -75,29 +75,6 @@ import type { SessionSummary } from '@/types/simulation'
 const sessions = ref<SessionSummary[]>([])
 const loading = ref(true)
 
-// ===== 前端示例数据（后端未返回时使用，15 条占位） =====
-const MOCK_THEMES = [
-  '书友初识', '读书交流', '读后感分享', '书友论道', '茶歇闲聊',
-  '读书会破冰', '观点交锋', '新书推荐', '书友聚会', '校园社团',
-  '兴趣小组', '朋友小聚', '作者对谈', '主题共读', '茶话闲谈',
-]
-const MOCK_PERSONALITIES = ['乐观开朗自来熟', '不善交际慢热', '幽默风趣社牛', '沉稳内敛观察者']
-// 第 7、14 条为未评分（null），用于演示未评分占位样式
-const MOCK_SCORES: (number | null)[] = [88, 76, 91, 64, 82, 70, null, 58, 79, 85, 68, 90, null, 61, 84]
-const MOCK_COUNTS = [6, 8, 12, 4, 10, 7, 16, 5, 9, 11, 6, 14, 8, 5, 13]
-// 时间从 1 小时前开始，逐条递增（约三周跨度）
-const MOCK_AGE_HOURS = [1, 10, 26, 34, 50, 72, 96, 120, 150, 180, 220, 260, 320, 420, 520]
-
-const mockSessions: SessionSummary[] = MOCK_THEMES.map((theme, i) => ({
-  sessionId: `demo-${i + 1}`,
-  theme,
-  personality: MOCK_PERSONALITIES[i % MOCK_PERSONALITIES.length],
-  score: MOCK_SCORES[i],
-  messageCount: MOCK_COUNTS[i],
-  lastActivity: Date.now() - MOCK_AGE_HOURS[i] * 3600000,
-  evaluation: null,
-}))
-
 // ===== 左滑删除手势 =====
 /** 删除按钮宽度（px），与样式 .swipe-delete 的 144rpx 对应 */
 const DELETE_W = 70
@@ -180,25 +157,20 @@ function onItemClick(item: SessionSummary) {
   goChatHistory(item.sessionId, item.score)
 }
 
-// 删除记录：demo 占位仅本地移除，真实会话调后端删除（联动重算关联书友亲密度）
+// 删除记录：调用后端删除（联动重算关联书友亲密度）
 function handleDelete(item: SessionSummary) {
   uni.showModal({
     title: '删除记录',
     content: `确定删除「${item.theme}」这条社交记录吗？`,
     success: async (res) => {
       if (!res.confirm) return
-      // demo 占位数据后端不存在，直接本地移除
-      if (item.sessionId.startsWith('demo-')) {
-        removeLocal(item.sessionId)
-        return
-      }
       try {
         const result = await deleteSession(item.sessionId)
         if (result.code === 0) {
           removeLocal(item.sessionId)
-          uni.showToast({ title: '已删除', icon: 'none' })
         } else {
-          uni.showToast({ title: '删除失败，请重试', icon: 'none' })
+          const msg = (result.data as unknown as { message?: string })?.message
+          uni.showToast({ title: msg || '删除失败，请重试', icon: 'none' })
         }
       } catch {
         uni.showToast({ title: '网络异常，删除失败', icon: 'none' })
@@ -218,16 +190,18 @@ async function loadSessions() {
   openId.value = ''
   try {
     const res = await getSessions()
-    if (res.code === 0 && res.data && res.data.length > 0) {
+    if (res.code === 0 && Array.isArray(res.data)) {
       // 未评分会话保持 score=null，列表显示"未评分"占位（不伪造分数）
       sessions.value = res.data
     } else {
-      // 后端无数据，使用示例数据
-      sessions.value = mockSessions
+      sessions.value = []
+      const msg = (res.data as unknown as { message?: string })?.message
+      uni.showToast({ title: msg || '加载失败，请稍后重试', icon: 'none' })
     }
   } catch {
-    // 加载失败，使用示例数据
-    sessions.value = mockSessions
+    // 接口失败显示空态，不再用示例数据伪装成功
+    sessions.value = []
+    uni.showToast({ title: '网络异常，加载失败', icon: 'none' })
   } finally {
     loading.value = false
   }

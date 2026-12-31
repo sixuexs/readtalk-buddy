@@ -178,6 +178,7 @@
 <script setup lang="ts">
 import { reactive, computed, onMounted, ref } from 'vue'
 import { getUserProfile, updateUserProfile } from '@/api/user'
+import { getAuthUser, updateAuthUser } from '@/utils/auth'
 import type { UserProfile } from '@/types/user'
 
 // ── 预置头像（emoji）与配色 ──
@@ -201,7 +202,6 @@ const presetLabels = [
 
 // ── 表单数据 ──
 const form = reactive<UserProfile>({
-  userId: 1,
   displayName: '',
   biography: '',
   status: '',
@@ -232,8 +232,10 @@ const avatarBgColor = computed(() => {
 })
 
 // ── 二维码 URL ──
+// 当前用户 ID 取自本地登录态（由后端登录返回），仅用于生成名片分享内容
+const currentUserId = getAuthUser()?.id ?? ''
 const qrCodeUrl = computed(() => {
-  const data = encodeURIComponent(`${form.displayName || '未命名'}_${form.userId}`)
+  const data = encodeURIComponent(`${form.displayName || '未命名'}_${currentUserId}`)
   return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${data}`
 })
 
@@ -291,9 +293,8 @@ function addCustomTag() {
 // ── 加载用户档案 ──
 async function loadProfile() {
   try {
-    const res = await getUserProfile(1)
+    const res = await getUserProfile()
     if (res.code === 0 && res.data) {
-      form.userId = res.data.userId ?? 1
       form.displayName = res.data.displayName ?? ''
       form.biography = res.data.biography ?? ''
       form.status = res.data.status ?? ''
@@ -328,7 +329,6 @@ async function handleSave() {
   loading.value = true
   try {
     const res = await updateUserProfile({
-      userId: form.userId,
       displayName: form.displayName.trim(),
       biography: form.biography.trim(),
       status: form.status.trim(),
@@ -344,6 +344,8 @@ async function handleSave() {
     }
     form.interests = interests
     interestsText.value = interests.join('、')
+    // 同步本地登录态里的昵称/头像，个人页无需重新登录即可看到最新名片信息
+    updateAuthUser({ nickname: form.displayName.trim(), avatar: form.avatar })
     uni.showToast({ title: '保存成功', icon: 'success' })
   } catch {
     uni.showToast({ title: '保存失败，请重试', icon: 'none' })

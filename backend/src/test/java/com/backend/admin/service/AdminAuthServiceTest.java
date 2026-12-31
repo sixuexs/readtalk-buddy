@@ -128,4 +128,52 @@ class AdminAuthServiceTest {
         service.createDefaultAccountIfAbsent("admin", "admin123");
         verify(userRepo, never()).save(any());
     }
+
+    @Test
+    void disabledAdminCannotLogin() {
+        AdminUserDocument u = user("admin", "admin123");
+        u.setEnabled(false);
+        when(userRepo.findByUsername("admin")).thenReturn(Optional.of(u));
+        AdminApiException e = assertThrows(AdminApiException.class,
+                () -> service.login("admin", "admin123", "ip"));
+        assertEquals(403, e.getCode());
+        verify(userRepo, never()).save(any());
+        verify(audit).record(eq("admin"), eq("login_failed"), any(), any(), eq("disabled"), eq("ip"));
+    }
+
+    @Test
+    void loginUpdatesLastLoginAndSaves() {
+        AdminUserDocument u = user("admin", "admin123");
+        when(userRepo.findByUsername("admin")).thenReturn(Optional.of(u));
+        service.login("admin", "admin123", "ip");
+        assertNotNull(u.getLastLoginAt());
+        verify(userRepo).save(u);
+    }
+
+    @Test
+    void logoutBumpsTokenVersionAndAudits() {
+        AdminUserDocument u = user("admin", "admin123");
+        u.setTokenVersion(2);
+        when(userRepo.findByUsername("admin")).thenReturn(Optional.of(u));
+        service.logout("admin", "ip");
+        assertEquals(3, u.getTokenVersion());
+        verify(userRepo).save(u);
+        verify(audit).record("admin", "logout", "admin_user", "admin", null, "ip");
+    }
+
+    @Test
+    void logoutUnknownUserIsNoop() {
+        when(userRepo.findByUsername("ghost")).thenReturn(Optional.empty());
+        assertDoesNotThrow(() -> service.logout("ghost", "ip"));
+        verify(userRepo, never()).save(any());
+    }
+
+    @Test
+    void changePasswordBumpsTokenVersion() {
+        AdminUserDocument u = user("admin", "old-pass-123");
+        u.setTokenVersion(1);
+        when(userRepo.findByUsername("admin")).thenReturn(Optional.of(u));
+        service.changePassword("admin", "old-pass-123", "new-pass-456", "ip");
+        assertEquals(2, u.getTokenVersion());
+    }
 }

@@ -27,6 +27,14 @@ public class AdminUserDocument {
 
     private String role = "admin";
 
+    /** 是否启用；停用后无法登录且已签发 token 立即失效。历史文档缺字段按启用处理。 */
+    private boolean enabled = true;
+
+    /** token 版本：登出 / 改密 / 停用 / 重置密码时自增，旧 token 全部失效。 */
+    private int tokenVersion = 0;
+
+    private LocalDateTime lastLoginAt;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

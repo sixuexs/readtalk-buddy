@@ -1,12 +1,16 @@
 package com.backend.service;
 
 import com.backend.agent.AgentEvent;
+import com.backend.analytics.UserEventTypes;
+import com.backend.analytics.service.UserEventService;
 import com.backend.constant.SimulationDefaults;
 import com.backend.document.ConversationDocument;
 import com.backend.document.SimulationConfigDocument;
 import com.backend.model.*;
 import com.backend.repository.SimulationConfigRepository;
 import com.backend.store.ConversationStore;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -32,13 +36,15 @@ public class SimulationService {
     private final com.backend.repository.ConversationRepository conversationRepo;
     private final IntimacyService intimacyService;
     private final SimulationConfigRepository simulationConfigRepo;
+    private final UserEventService userEventService;
 
     public SimulationService(ChatClient.Builder chatClientBuilder, ConversationStore store,
                              ApplicationEventPublisher eventPublisher,
                              com.backend.repository.ContactRepository contactRepo,
                              com.backend.repository.ConversationRepository conversationRepo,
                              IntimacyService intimacyService,
-                             SimulationConfigRepository simulationConfigRepo) {
+                             SimulationConfigRepository simulationConfigRepo,
+                             UserEventService userEventService) {
         this.chatClient = chatClientBuilder.build();
         this.store = store;
         this.eventPublisher = eventPublisher;
@@ -46,6 +52,7 @@ public class SimulationService {
         this.conversationRepo = conversationRepo;
         this.intimacyService = intimacyService;
         this.simulationConfigRepo = simulationConfigRepo;
+        this.userEventService = userEventService;
     }
 
     // 获取可用配置：优先读后台可编辑的 simulation_config；缺失/异常/全禁用时回退默认值。
@@ -109,8 +116,19 @@ public class SimulationService {
         long now = System.currentTimeMillis();
         ChatMessage greetingMsg = new ChatMessage("1", "other", "", greeting, now);
 
+        // 关联书友只能是当前用户自己的联系人，越权/不存在时按纯能力训练处理
+        String relatedContactId = req.getRelatedContactId();
+        if (relatedContactId != null && !relatedContactId.isBlank()) {
+            boolean owned = contactRepo.findById(relatedContactId)
+                    .filter(c -> UserScope.accessible(c.getUserId()))
+                    .isPresent();
+            if (!owned) {
+                relatedContactId = null;
+            }
+        }
+
         store.createSession(sessionId, req.getTheme(), req.getPersonality(),
-                req.getRelatedContactId(), systemPrompt, greetingMsg);
+                relatedContactId, systemPrompt, greetingMsg);
 
         String taskId = req.getPrescriptionTaskId() == null || req.getPrescriptionTaskId().isBlank()
                 ? null : req.getPrescriptionTaskId();
@@ -123,12 +141,16 @@ public class SimulationService {
         data.put("greeting", new GreetingReply(greeting, now));
         data.put("focusSubSkill", focusSubSkill);
         data.put("focusBaseline", focusBaseline);
+        userEventService.record(UserContext.currentUserId(), UserEventTypes.SESSION_START, req.getTheme());
         return data;
     }
 
     // 发送消息：从 MongoDB 加载历史，拼接后调用 AI，持久化新消息
     public Map<String, Object> sendMessage(SendRequest req) {
         String sessionId = req.getScenarioId();
+        if (!store.sessionExists(sessionId)) {
+            throw new RuntimeException("会话不存在: " + sessionId);
+        }
         List<ChatMessage> history = store.getMessages(sessionId);
 
         // 构建用户消息并持久化
@@ -243,7 +265,9 @@ public class SimulationService {
 
         if (contactId != null && !contactId.isBlank()) {
             try {
-                contactRepo.findById(contactId).ifPresent(contact -> {
+                contactRepo.findById(contactId)
+                        .filter(contact -> UserScope.accessible(contact.getUserId()))
+                        .ifPresent(contact -> {
                     int score = intimacyService.calculateIntimacy(contact);
                     intimacyService.persistIntimacy(contactId, score);
                     log.info("deleteSession: 会话 {} 关联书友 {} 亲密度已重算为 {}", sessionId, contact.getName(), score);
@@ -270,13 +294,15 @@ public class SimulationService {
         store.saveScore(sessionId, outcome.score(), outcome.evaluation());
         // 发布评分完成事件 → UserProfileAgent 等订阅者自动更新
         eventPublisher.publishEvent(new AgentEvent.ScoringCompleted(sessionId, outcome.score()));
+        String scoredTheme = store.findConversation(sessionId).map(ConversationDocument::getTheme).orElse(null);
+        userEventService.record(UserContext.currentUserId(), UserEventTypes.SESSION_SCORED, scoredTheme);
 
         Map<String, Object> response = new HashMap<>();
         response.put("score", outcome.score());
         response.put("evaluation", outcome.evaluation());
 
         // P2-7 焦点对比：仅专项练习场次透出（baseline 缺失/无分时字段为 null，前端容错）
-        conversationRepo.findById(sessionId)
+        store.findConversation(sessionId)
                 .filter(doc -> doc.getFocusSubSkill() != null)
                 .ifPresent(doc -> response.put("focus", buildFocus(doc, outcome.evaluation())));
         return response;
@@ -548,6 +574,9 @@ public class SimulationService {
     private Integer computeFocusBaseline(String focusSubSkill) {
         List<Integer> vals = new ArrayList<>();
         for (ConversationDocument d : conversationRepo.findAllByOrderByCreatedAtDesc()) {
+            if (!UserScope.accessible(d.getUserId())) {
+                continue;
+            }
             if (vals.size() >= 3) {
                 break;
             }

@@ -21,7 +21,7 @@ import java.util.Map;
 public class UserProfileDocument {
 
     @Id
-    private String id;                              // "default"（单用户模式）
+    private String id;                              // 演示用户为 "default"，其余为 "profile-{userId}"
 
     // 各维度加权平均分（5维评分）
     private int avgClarity;                         // 平均清晰度

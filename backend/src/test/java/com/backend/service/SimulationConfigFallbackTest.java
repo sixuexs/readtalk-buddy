@@ -1,5 +1,6 @@
 package com.backend.service;
 
+import com.backend.analytics.service.UserEventService;
 import com.backend.constant.SimulationDefaults;
 import com.backend.document.SimulationConfigDocument;
 import com.backend.model.SimulationConfig;
@@ -41,7 +42,8 @@ class SimulationConfigFallbackTest {
                 mock(ContactRepository.class),
                 mock(ConversationRepository.class),
                 mock(IntimacyService.class),
-                configRepo);
+                configRepo,
+                mock(UserEventService.class));
     }
 
     private SimulationConfigDocument doc(List<SimulationConfigDocument.ConfigItem> themes,

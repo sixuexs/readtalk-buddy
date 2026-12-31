@@ -51,10 +51,31 @@ public class AdminAuthService {
             audit.record(username, "login_failed", "admin_user", username, null, ip);
             throw new AdminApiException(401, "用户名或密码错误");
         }
+        if (!user.isEnabled()) {
+            audit.record(username, "login_failed", "admin_user", username, "disabled", ip);
+            throw new AdminApiException(403, "账号已停用，请联系其他管理员启用");
+        }
         attempts.remove(username);
-        AdminTokenService.IssuedToken issued = tokens.issue(username);
+        user.setLastLoginAt(LocalDateTime.now());
+        userRepo.save(user);
+        AdminTokenService.IssuedToken issued = tokens.issueWithVersion(username, user.getTokenVersion());
         audit.record(username, "login", "admin_user", username, null, ip);
         return new LoginResult(issued.token(), username, issued.expiresAtMillis());
+    }
+
+    /** 登出：自增 tokenVersion，使该管理员所有已签发 token 立即失效。 */
+    public void logout(String username, String ip) {
+        if (username == null || username.isBlank()) {
+            return;
+        }
+        AdminUserDocument user = userRepo.findByUsername(username).orElse(null);
+        if (user == null) {
+            return;
+        }
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        user.setUpdatedAt(LocalDateTime.now());
+        userRepo.save(user);
+        audit.record(username, "logout", "admin_user", username, null, ip);
     }
 
     public void changePassword(String username, String oldPassword, String newPassword, String ip) {
@@ -67,6 +88,8 @@ public class AdminAuthService {
             throw new AdminApiException(400, "新密码至少 8 位");
         }
         user.setPasswordHash(encoder.encode(newPassword));
+        // 改密后旧 token 全部失效（含当前 token），需用新密码重新登录
+        user.setTokenVersion(user.getTokenVersion() + 1);
         user.setUpdatedAt(LocalDateTime.now());
         userRepo.save(user);
         audit.record(username, "password_change", "admin_user", username, null, ip);

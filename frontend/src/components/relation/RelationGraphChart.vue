@@ -26,11 +26,13 @@ import { ref, watch, onMounted, onUnmounted, nextTick, getCurrentInstance } from
 import * as echarts from 'echarts'
 import type { RelationContact } from '@/types/relation'
 import { buildRelationGraphOption } from '@/utils/relationGraph'
-import { SELF_NODE_NAME } from '@/data/mockRelations'
 
 // #ifndef H5
 import WxCanvas from '@/utils/wx-canvas'
 // #endif
+
+/** 关系图中「我」节点的默认名称 */
+const SELF_NODE_NAME = '我'
 
 const props = withDefaults(
   defineProps<{

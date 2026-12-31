@@ -192,6 +192,7 @@ public class DemoShowcaseSeed {
         ContactDocument doc = new ContactDocument();
         doc.setId(s.id());
         doc.setName(s.name());
+        doc.setUserId(1L); // 演示数据归属演示用户
         doc.setRelationType(s.relation());
         doc.setPersonality(s.personality());
         doc.setInterests(new ArrayList<>(s.interests()));
@@ -248,6 +249,7 @@ public class DemoShowcaseSeed {
         doc.setId(s.id());
         doc.setTheme(s.theme());
         doc.setPersonality(s.personality());
+        doc.setUserId(1L); // 演示数据归属演示用户
         doc.setRelatedContactId(s.relatedContactId());
         doc.setSystemPrompt("演示数据");
         doc.setScore((int) Math.round(

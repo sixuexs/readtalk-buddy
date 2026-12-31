@@ -6,6 +6,8 @@ import com.backend.repository.UserProfileRepository;
 import com.backend.service.IntimacyService;
 import com.backend.service.WarningService;
 import com.backend.service.RelationAdviceService;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -41,14 +43,23 @@ public class RelationTools {
 
     @Tool(description = "获取所有联系人列表，包含亲密度和关系状态")
     public Map<String, Object> listContacts() {
-        List<ContactDocument> contacts = contactRepo.findAllByOrderByCreatedAtDesc();
+        List<ContactDocument> contacts = contactRepo.findAllByOrderByCreatedAtDesc().stream()
+                .filter(c -> UserScope.accessible(c.getUserId()))
+                .toList();
         return Map.of("contacts", contacts, "total", contacts.size());
+    }
+
+    /** 仅返回当前用户可访问的联系人；不存在或越权返回 null。 */
+    private ContactDocument ownedContact(String contactId) {
+        return contactRepo.findById(contactId)
+                .filter(c -> UserScope.accessible(c.getUserId()))
+                .orElse(null);
     }
 
     @Tool(description = "计算指定联系人的亲密度，根据互动频率、最近联系时间等综合评分")
     public Map<String, Object> calcIntimacy(
             @ToolParam(description = "联系人 ID") String contactId) {
-        var contact = contactRepo.findById(contactId).orElse(null);
+        var contact = ownedContact(contactId);
         if (contact == null) return Map.of("error", "联系人不存在");
 
         int newIntimacy = intimacyService.calculateIntimacy(contact);
@@ -65,13 +76,16 @@ public class RelationTools {
 
     @Tool(description = "检查所有关系，生成维护提醒。包括生日提醒、长期未联系提醒、亲密度下降预警")
     public Map<String, Object> checkMaintenance() {
-        return warningService.checkAllContacts();
+        List<ContactDocument> owned = contactRepo.findAll().stream()
+                .filter(c -> UserScope.accessible(c.getUserId()))
+                .toList();
+        return warningService.checkContacts(owned);
     }
 
     @Tool(description = "检测指定联系人的关系疏远程度，判断是否需要预警")
     public Map<String, Object> detectDrift(
             @ToolParam(description = "联系人 ID") String contactId) {
-        var contact = contactRepo.findById(contactId).orElse(null);
+        var contact = ownedContact(contactId);
         if (contact == null) return Map.of("error", "联系人不存在");
         return warningService.detectDrift(contact);
     }
@@ -81,7 +95,7 @@ public class RelationTools {
     public Map<String, Object> generateRecoverPlan(
             @ToolParam(description = "联系人 ID") String contactId,
             @ToolParam(description = "用户是否选择挽救") boolean chooseRecover) {
-        var contact = contactRepo.findById(contactId).orElse(null);
+        var contact = ownedContact(contactId);
         if (contact == null) return Map.of("error", "联系人不存在");
 
         if (!chooseRecover) {
@@ -107,9 +121,8 @@ public class RelationTools {
                 warningLevel
             );
 
-            // P4=存在 -> 拿用户画像
-            var profile = profileRepo.findFirstByOrderByLastUpdatedDesc();
-            // TODO[多用户]: 改 findByUserId(userId)，与 conversations 加 userId 同期修。
+            // P4=存在 -> 拿当前用户画像
+            var profile = profileRepo.findByUserId(UserContext.currentUserId()).orElse(null);
 
             var advice = relationAdviceService.generatePersonalizedAdvice(contact, profile, ctx);
 

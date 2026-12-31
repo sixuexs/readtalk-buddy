@@ -12,6 +12,8 @@ import com.backend.document.UserProfileDocument;
 import com.backend.repository.ConversationRepository;
 import com.backend.repository.TrainingPlanRepository;
 import com.backend.repository.UserProfileRepository;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
 import com.backend.util.LlmJsonUtil;
 import com.backend.util.WeekKeyUtil;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -113,6 +115,8 @@ public class PlanService {
     private final com.backend.repository.WeeklyReportRepository weeklyReportRepo;
     private final PlanStatsService planStatsService;
     private final ChatClient chatClient;
+    /** 站内消息（周报生成反馈）；单测可传 null，写入失败不影响主流程。 */
+    private final com.backend.notification.service.NotificationService notificationService;
     // JSR-310：Task.dueAt 等 LocalDateTime 的 convertValue 深拷贝依赖该模块（R3 联调发现的 P3-2 缺陷修复）
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
@@ -121,12 +125,14 @@ public class PlanService {
                        UserProfileRepository profileRepo,
                        com.backend.repository.WeeklyReportRepository weeklyReportRepo,
                        PlanStatsService planStatsService,
-                       ChatClient.Builder chatClientBuilder) {
+                       ChatClient.Builder chatClientBuilder,
+                       com.backend.notification.service.NotificationService notificationService) {
         this.planRepo = planRepo;
         this.conversationRepo = conversationRepo;
         this.profileRepo = profileRepo;
         this.weeklyReportRepo = weeklyReportRepo;
         this.planStatsService = planStatsService;
+        this.notificationService = notificationService;
         // 允许注入 null builder（单测经 llm() 接缝覆写绕开 ChatClient）
         this.chatClient = chatClientBuilder == null ? null : chatClientBuilder.build();
     }
@@ -143,7 +149,7 @@ public class PlanService {
             return new PrescriptionResult("generating", null);
         }
         try {
-            List<ConversationDocument> scored = loadScoredConversations();
+            List<ConversationDocument> scored = loadScoredConversations(userId);
             long withSubScores = scored.stream()
                     .filter(d -> d.getEvaluation().getSubScores() != null && !d.getEvaluation().getSubScores().isEmpty())
                     .count();
@@ -155,7 +161,7 @@ public class PlanService {
                 return new PrescriptionResult("insufficient_data", null);
             }
 
-            UserProfileDocument profile = profileRepo.findDefault().orElse(null);
+            UserProfileDocument profile = profileRepo.findByUserId(userId).orElse(null);
             List<LlmTask> llmTasks = new ArrayList<>();
             String summary;
             try {
@@ -205,8 +211,10 @@ public class PlanService {
         }
     }
 
-    private List<ConversationDocument> loadScoredConversations() {
+    private List<ConversationDocument> loadScoredConversations(Long userId) {
+        long uid = userId == null ? UserContext.DEFAULT_USER_ID : userId;
         return conversationRepo.findAllByOrderByCreatedAtDesc().stream()
+                .filter(d -> UserScope.ownedBy(d.getUserId(), uid))
                 .filter(d -> d.getScore() != null && d.getEvaluation() != null)
                 .toList();
     }
@@ -386,9 +394,6 @@ public class PlanService {
 
     // ════════════════════════ P2-4 周切换 + 自动回销 ════════════════════════
 
-    /** 单用户模式默认 userId（与 user_profile/conversation 现状一致）。TODO[多用户] 透传。 */
-    static final Long DEFAULT_USER_ID = 1L;
-
     /** 提交点评 Prompt 全文（施工单 P2-5 卡）。 */
     static final String SUBMIT_PROMPT = """
             你是社交训练教练，正在判定用户提交的真实任务打卡是否合格。
@@ -466,8 +471,9 @@ public class PlanService {
             if (conv == null || conv.getEvaluation() == null) {
                 return;
             }
+            long ownerId = conv.getUserId() == null ? UserContext.DEFAULT_USER_ID : conv.getUserId();
             TrainingPlanDocument plan = planRepo
-                    .findFirstByUserIdAndStatusOrderByGeneratedAtDesc(DEFAULT_USER_ID, TrainingPlanDocument.STATUS_ACTIVE)
+                    .findFirstByUserIdAndStatusOrderByGeneratedAtDesc(ownerId, TrainingPlanDocument.STATUS_ACTIVE)
                     .orElse(null);
             if (plan == null || plan.getTasks() == null) {
                 return;
@@ -539,8 +545,9 @@ public class PlanService {
      * @return 结果 Map{accepted, aiFeedback, progress, status, locked, remaining}；任务不存在 → null（controller 转 404）
      */
     public Map<String, Object> submitTask(String taskId, String text) {
+        long uid = UserContext.currentUserId();
         TrainingPlanDocument plan = planRepo
-                .findFirstByUserIdAndStatusOrderByGeneratedAtDesc(DEFAULT_USER_ID, TrainingPlanDocument.STATUS_ACTIVE)
+                .findFirstByUserIdAndStatusOrderByGeneratedAtDesc(uid, TrainingPlanDocument.STATUS_ACTIVE)
                 .orElse(null);
         if (plan == null || plan.getTasks() == null) {
             return null;
@@ -651,7 +658,7 @@ public class PlanService {
             LocalDateTime wStart = ws.atStartOfDay();
             LocalDateTime wEnd = we.atTime(23, 59, 59);
 
-            List<ConversationDocument> scored = loadScoredConversations(); // 时间倒序
+            List<ConversationDocument> scored = loadScoredConversations(plan.getUserId()); // 时间倒序
             List<ConversationDocument> thisWeek = new ArrayList<>();
             List<ConversationDocument> before = new ArrayList<>();
             for (ConversationDocument d : scored) {
@@ -699,6 +706,16 @@ public class PlanService {
             weeklyReportRepo.save(report);
             log.info("周报生成完成: weekKey={} 完成 {}/{}", plan.getWeekKey(),
                     completion.getTasksDone(), completion.getTasksTotal());
+            if (notificationService != null) {
+                notificationService.notifyOnce(
+                        "weekly:" + plan.getUserId() + ":" + plan.getWeekKey(),
+                        plan.getUserId(),
+                        "weekly_report",
+                        "上周训练周报已生成",
+                        "上周完成 " + completion.getTasksDone() + "/" + completion.getTasksTotal()
+                                + " 项任务，点开查看周报与下周建议",
+                        "/pages/plan/plan?seg=growth");
+            }
             return report;
         } catch (Exception e) {
             log.error("周报生成失败: weekKey={}", plan.getWeekKey(), e);
@@ -890,7 +907,7 @@ public class PlanService {
             if (rep == null) {
                 return new PrescriptionResult("error", null);
             }
-            List<ConversationDocument> scored = loadScoredConversations();
+            List<ConversationDocument> scored = loadScoredConversations(userId);
             long withSub = scored.stream()
                     .filter(d -> d.getEvaluation().getSubScores() != null && !d.getEvaluation().getSubScores().isEmpty())
                     .count();
@@ -901,7 +918,7 @@ public class PlanService {
             if (stats.insufficient()) {
                 return new PrescriptionResult("insufficient_data", null);
             }
-            UserProfileDocument profile = profileRepo.findDefault().orElse(null);
+            UserProfileDocument profile = profileRepo.findByUserId(userId).orElse(null);
             try {
                 String out = llm(buildPrompt(stats, profile));
                 JsonNode root = mapper.readTree(LlmJsonUtil.stripMarkdown(out));
@@ -974,13 +991,13 @@ public class PlanService {
     }
 
     /** 子技能趋势序列（P3-4，勘误 #3）：近 limit 场含该子技能分（时间正序）。 */
-    public List<Map<String, Object>> subskillTrend(String subSkill, int limit) {
+    public List<Map<String, Object>> subskillTrend(Long userId, String subSkill, int limit) {
         if (!SubSkillConstants.isValid(subSkill)) {
             return List.of();
         }
         int cap = Math.max(1, Math.min(limit, 50));
         List<Map<String, Object>> out = new ArrayList<>();
-        for (ConversationDocument d : loadScoredConversations()) { // 倒序
+        for (ConversationDocument d : loadScoredConversations(userId)) { // 倒序
             if (out.size() >= cap) {
                 break;
             }
@@ -1020,19 +1037,23 @@ public class PlanService {
 
     public Map<String, Object> recommendation(Long userId, String subSkillOverride) {
         TrainingPlanDocument plan = activePlan(userId).orElse(null);
-        if (plan == null || plan.getDiagnosis() == null
-                || plan.getDiagnosis().getFocusSubSkills() == null
-                || plan.getDiagnosis().getFocusSubSkills().isEmpty()) {
-            return null;
+        String focus = null;
+        if (plan != null && plan.getDiagnosis() != null
+                && plan.getDiagnosis().getFocusSubSkills() != null
+                && !plan.getDiagnosis().getFocusSubSkills().isEmpty()) {
+            focus = plan.getDiagnosis().getFocusSubSkills().get(0);
         }
-        String focus = plan.getDiagnosis().getFocusSubSkills().get(0);
+        // 无 active 计划时：仅当显式指定了合法子技能（评分后按短板推荐）才给映射行，taskId=null 自由靶向
         String key = subSkillOverride != null && SubSkillConstants.isValid(subSkillOverride)
                 ? subSkillOverride : focus;
+        if (key == null) {
+            return null;
+        }
         SubSkillConstants.Recommendation r = SubSkillConstants.recommendationFor(key);
         if (r == null) {
             return null;
         }
-        String taskId = plan.getTasks() == null ? null : plan.getTasks().stream()
+        String taskId = plan == null || plan.getTasks() == null ? null : plan.getTasks().stream()
                 .filter(t -> TrainingPlanDocument.TYPE_SIMULATION.equals(t.getType())
                         && key.equals(t.getSubSkill())
                         && !TrainingPlanDocument.TASK_DONE.equals(t.getStatus())
@@ -1045,13 +1066,13 @@ public class PlanService {
         out.put("personality", r.personality());
         out.put("feed", r.feed());
         out.put("taskId", taskId);
-        out.put("summary", plan.getDiagnosis().getSummary());
+        out.put("summary", plan != null && plan.getDiagnosis() != null ? plan.getDiagnosis().getSummary() : null);
         return out;
     }
 
     /** 成长/诊断段统计（读 user_profile 聚合字段）。 */
-    public Map<String, Object> currentStats() {
-        UserProfileDocument p = profileRepo.findDefault().orElse(null);
+    public Map<String, Object> currentStats(Long userId) {
+        UserProfileDocument p = profileRepo.findByUserId(userId).orElse(null);
         Map<String, Object> m = new LinkedHashMap<>();
         if (p == null) {
             return m;

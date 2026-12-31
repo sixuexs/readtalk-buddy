@@ -4,6 +4,8 @@ import com.backend.constant.WarningConstants;
 import com.backend.document.ContactDocument;
 import com.backend.repository.ContactRepository;
 import com.backend.repository.UserProfileRepository;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,7 +44,9 @@ public class RelationGraphService {
     // ==================== 1. 图谱数据 ====================
 
     public Map<String, Object> getGraph() {
-        List<ContactDocument> contacts = contactRepo.findAllByOrderByCreatedAtDesc();
+        List<ContactDocument> contacts = contactRepo.findAllByOrderByCreatedAtDesc().stream()
+                .filter(c -> UserScope.accessible(c.getUserId()))
+                .toList();
 
         List<Map<String, Object>> contactMaps = new ArrayList<>();
         for (ContactDocument c : contacts) {
@@ -74,42 +78,42 @@ public class RelationGraphService {
      * 冷却期内仍返回，但带 dismissed=true。
      */
     public Map<String, Object> warningFor(ContactDocument contact) {
-        Set<String> decayNames = new HashSet<>();
-        Map<String, Object> check = warningService.checkAllContacts();
+        Set<String> decayIds = decayIdsOf(List.of(contact));
+        return classifyWarning(contact, decayIds);
+    }
+
+    private Set<String> decayIdsOf(List<ContactDocument> contacts) {
+        Set<String> decayIds = new HashSet<>();
+        Map<String, Object> check = warningService.checkContacts(contacts);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> mongoWarnings = (List<Map<String, Object>>) check.get("warnings");
         for (Map<String, Object> w : mongoWarnings) {
-            decayNames.add((String) w.get("name"));
+            if (w.get("contactId") != null) {
+                decayIds.add(String.valueOf(w.get("contactId")));
+            }
         }
-        return classifyWarning(contact, decayNames);
+        return decayIds;
     }
 
     private List<Map<String, Object>> buildWarnings(List<ContactDocument> contacts) {
-        // Mongo 侧疏远预警（已按 suppressWarning/recovering 过滤），按姓名索引
-        Set<String> decayNames = new HashSet<>();
-        Map<String, Object> check = warningService.checkAllContacts();
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> mongoWarnings = (List<Map<String, Object>>) check.get("warnings");
-        for (Map<String, Object> w : mongoWarnings) {
-            decayNames.add((String) w.get("name"));
-        }
+        Set<String> decayIds = decayIdsOf(contacts);
 
         List<Map<String, Object>> warnings = new ArrayList<>();
         for (ContactDocument c : contacts) {
-            Map<String, Object> w = classifyWarning(c, decayNames);
+            Map<String, Object> w = classifyWarning(c, decayIds);
             if (w != null) warnings.add(w);
         }
         return warnings;
     }
 
     /** 单联系人预警分类；无预警返回 null。冷却期内仍返回，但带 dismissed=true（前端隐藏角标、保留"继续提醒"入口）。 */
-    private Map<String, Object> classifyWarning(ContactDocument c, Set<String> decayNames) {
+    private Map<String, Object> classifyWarning(ContactDocument c, Set<String> decayIds) {
         boolean dismissed = c.getWarningDismissedAt() != null
                 && c.getWarningDismissedAt().isAfter(LocalDateTime.now().minusDays(DISMISS_COOLDOWN_DAYS));
 
         boolean suppressed = c.isSuppressWarning() || c.isRecovering();
 
-        if (decayNames.contains(c.getName())) {
+        if (decayIds.contains(c.getId())) {
             return warningMap(c.getId(), "DECAY", "RED",
                     "亲密度滑落至" + c.getIntimacy() + "，关系正在降温", dismissed);
         }
@@ -136,18 +140,10 @@ public class RelationGraphService {
     // TODO[表达层完整化]: mode=light/full 差异化生成（light 短建议 / full 完整方案），
     //   当前统一返回完整 AdviceResult，前端按 mode 取字段展示。
     public RelationAdviceService.AdviceResult getAdvice(String contactId, String mode) {
-        ContactDocument doc = contactRepo.findById(contactId)
-                .orElseThrow(() -> new IllegalArgumentException("联系人不存在: " + contactId));
+        ContactDocument doc = requireOwnedContact(contactId);
 
         // 复用图谱预警分类，得到 warningType / warningLevel
-        Set<String> decayNames = new HashSet<>();
-        Map<String, Object> check = warningService.checkAllContacts();
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> mongoWarnings = (List<Map<String, Object>>) check.get("warnings");
-        for (Map<String, Object> w : mongoWarnings) {
-            decayNames.add((String) w.get("name"));
-        }
-        Map<String, Object> warning = classifyWarning(doc, decayNames);
+        Map<String, Object> warning = warningFor(doc);
 
         var ctx = new RelationAdviceService.AdviceContext(
                 doc.getLastContactDays(),
@@ -156,8 +152,7 @@ public class RelationGraphService {
                 warning != null ? (String) warning.get("level") : "YELLOW"
         );
 
-        var profile = profileRepo.findFirstByOrderByLastUpdatedDesc();
-        // TODO[多用户]: 改 findByUserId(userId)
+        var profile = profileRepo.findByUserId(UserContext.currentUserId()).orElse(null);
 
         return adviceService.generatePersonalizedAdvice(doc, profile, ctx);
     }
@@ -165,8 +160,7 @@ public class RelationGraphService {
     // ==================== 4. 暂不提醒 / 继续提醒 ====================
 
     public void dismissWarning(String contactId) {
-        ContactDocument doc = contactRepo.findById(contactId)
-                .orElseThrow(() -> new IllegalArgumentException("联系人不存在: " + contactId));
+        ContactDocument doc = requireOwnedContact(contactId);
         doc.setWarningDismissedAt(LocalDateTime.now());
         doc.setUpdatedAt(LocalDateTime.now());
         contactRepo.save(doc);
@@ -175,8 +169,7 @@ public class RelationGraphService {
 
     /** 继续提醒：清除冷却时间戳，预警立即恢复 */
     public void resumeWarning(String contactId) {
-        ContactDocument doc = contactRepo.findById(contactId)
-                .orElseThrow(() -> new IllegalArgumentException("联系人不存在: " + contactId));
+        ContactDocument doc = requireOwnedContact(contactId);
         doc.setWarningDismissedAt(null);
         doc.setUpdatedAt(LocalDateTime.now());
         contactRepo.save(doc);
@@ -195,10 +188,16 @@ public class RelationGraphService {
      * 的会话查询，联系人消失后这些会话自然不再参与任何计算。
      */
     public Map<String, Object> deleteContact(String contactId) {
-        ContactDocument doc = contactRepo.findById(contactId)
-                .orElseThrow(() -> new IllegalArgumentException("联系人不存在: " + contactId));
+        ContactDocument doc = requireOwnedContact(contactId);
         contactRepo.deleteById(contactId);
         log.info("联系人已删除: id={} name={}", contactId, doc.getName());
         return Map.of("deleted", true, "contactId", contactId);
+    }
+
+    /** 按 id 取当前上下文可访问的联系人；不存在或越权统一报"联系人不存在"。 */
+    private ContactDocument requireOwnedContact(String contactId) {
+        return contactRepo.findById(contactId)
+                .filter(c -> UserScope.accessible(c.getUserId()))
+                .orElseThrow(() -> new IllegalArgumentException("联系人不存在: " + contactId));
     }
 }

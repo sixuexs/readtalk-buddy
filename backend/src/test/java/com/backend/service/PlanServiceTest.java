@@ -37,7 +37,7 @@ class PlanServiceTest {
         TestPlanService(TrainingPlanRepository planRepo, ConversationRepository conversationRepo,
                         UserProfileRepository profileRepo,
                         com.backend.repository.WeeklyReportRepository weeklyRepo) {
-            super(planRepo, conversationRepo, profileRepo, weeklyRepo, new PlanStatsService(), null);
+            super(planRepo, conversationRepo, profileRepo, weeklyRepo, new PlanStatsService(), null, null);
         }
 
         @Override
@@ -110,7 +110,7 @@ class PlanServiceTest {
         p.setAssessment("总体平稳，共情偏弱");
         p.setTopWeaknesses(List.of("情绪回应"));
         Map<String, Function<Object[], Object>> profImpls = new HashMap<>();
-        profImpls.put("findDefault", a -> Optional.of(p));
+        profImpls.put("findByUserId", a -> Optional.of(p));
         UserProfileRepository profileRepo = fake(UserProfileRepository.class, profImpls, new ArrayList<>());
 
         Map<String, Function<Object[], Object>> weekImpls = new HashMap<>();
@@ -443,6 +443,24 @@ class PlanServiceTest {
     void recommendationNullWithoutDiagnosis() {
         currentActive = planWith(autoTask("t1", "emotion_naming", 70, 2));
         assertNull(svc.recommendation(1L));
+    }
+
+    @Test
+    void recommendationFallbackWhenNoActivePlan() {
+        currentActive = null;
+        assertNull(svc.recommendation(1L), "无计划且未指定子技能 → 无推荐");
+
+        // 新用户首场评分后按短板取映射行：无计划也返回推荐，taskId/summary 为 null（自由靶向）
+        Map<String, Object> rec = svc.recommendation(1L, "emotion_naming");
+        assertNotNull(rec);
+        assertEquals("emotion_naming", rec.get("subSkill"));
+        assertEquals("情绪命名", rec.get("cnName"));
+        assertNotNull(rec.get("theme"));
+        assertNotNull(rec.get("personality"));
+        assertNull(rec.get("taskId"));
+        assertNull(rec.get("summary"));
+
+        assertNull(svc.recommendation(1L, "not_a_skill"), "非法子技能不回退推荐");
     }
 
     private Map<String, Object> task(String type, String subSkill, String title, int target) {

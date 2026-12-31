@@ -380,7 +380,7 @@ async function handleSubmit() {
 async function loadData() {
   // 我的名片：用户画像 Agent
   try {
-    const res = await getUserProfile(1)
+    const res = await getUserProfile()
     if (res.code === 0 && res.data) {
       myCard.interests = res.data.interests ?? []
       myCard.labels = res.data.labels ?? []

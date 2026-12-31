@@ -16,6 +16,10 @@
               <text class="hero-hello">{{ greeting }}</text>
               <text class="hero-slogan">让每一次真实的交流，都更有分寸</text>
             </view>
+            <view class="hero-bell" @tap="goMessages">
+              <text class="hero-bell-icon">🔔</text>
+              <text v-if="unreadCount > 0" class="hero-bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</text>
+            </view>
           </view>
 
           <view class="hero-stats">
@@ -43,7 +47,7 @@
               <view class="title-dot title-dot--blue" />
               <text class="section-title">能力雷达</text>
             </view>
-            <text class="section-hint">五维能力</text>
+            <text class="section-hint">{{ hasRadarData ? '五维能力' : '暂无训练数据' }}</text>
           </view>
           <view class="radar-body">
             <view class="chart-wrap chart-wrap--radar">
@@ -120,8 +124,9 @@ import { onShow } from '@dcloudio/uni-app'
 import * as echarts from 'echarts'
 import CustomTabBar from '@/components/CustomTabBar.vue'
 import FloatingActionButton from '@/components/FloatingActionButton.vue'
-import { BASE_URL } from '@/config'
 import { getPlanCurrent } from '@/api/plan'
+import { getUserProfile } from '@/api/user'
+import { getUnreadNotificationCount } from '@/api/notification'
 // #ifndef H5
 import WxCanvas from '@/utils/wx-canvas'
 // #endif
@@ -147,15 +152,19 @@ const RADAR_INDICATORS = [
   { name: '松弛感', max: 100, key: 'avgRelaxation' },
 ] as const
 
-const RADAR_FALLBACK: number[] = [60, 70, 65, 55, 75]
+/** 无训练数据时雷达全 0，避免用示例分数误导新注册用户 */
+const RADAR_EMPTY: number[] = [0, 0, 0, 0, 0]
 
 /** 雷达右侧分数条使用的实时五维值 */
-const radarValues = ref<number[]>([...RADAR_FALLBACK])
+const radarValues = ref<number[]>([...RADAR_EMPTY])
 
 /** 四舍五入后的展示值（避免模板内直接调用 Math） */
 const radarRounded = computed(() =>
   RADAR_INDICATORS.map((_, i) => Math.round(radarValues.value[i] ?? 0)),
 )
+
+/** 是否存在真实五维数据（新用户全 0 时用于展示空态文案） */
+const hasRadarData = computed(() => radarValues.value.some((v) => v > 0))
 
 // ── Hero 区数据 ──
 const overallScore = ref<number | null>(null)
@@ -173,7 +182,9 @@ const greeting = computed(() => {
 })
 
 const scoreText = computed(() =>
-  overallScore.value === null ? '—' : String(Math.round(overallScore.value)),
+  overallScore.value === null || totalSessions.value === 0
+    ? '—'
+    : String(Math.round(overallScore.value)),
 )
 const sessionsText = computed(() =>
   totalSessions.value === null ? '—' : String(totalSessions.value),
@@ -192,6 +203,22 @@ interface FeatureItem {
 
 /** 本周训练任务角标（done/total）；计划不可用时静默隐藏 */
 const planBadge = ref('')
+
+/** 站内消息未读数（首页右上角铃铛角标） */
+const unreadCount = ref(0)
+
+async function loadUnreadCount() {
+  try {
+    const res = await getUnreadNotificationCount()
+    unreadCount.value = res.code === 0 ? res.data.unread : 0
+  } catch {
+    unreadCount.value = 0
+  }
+}
+
+function goMessages() {
+  uni.navigateTo({ url: '/pages/messages/messages' })
+}
 
 async function loadPlanBadge() {
   try {
@@ -271,53 +298,40 @@ async function fetchProfileData(): Promise<{
   radar: number[]
   trend: { label: string; score: number }[]
 }> {
-  return new Promise((resolve) => {
-    uni.request({
-      url: `${BASE_URL}/api/user/profile?userId=1`,
-      method: 'GET',
-      success: (res: any) => {
-        // 后端统一响应 { code, data }，画像文档在 data.data —— 缺这层解包会导致
-        // 雷达恒走 fallback、趋势恒空（历史 bug）
-        const body = res.data as { code?: number; data?: Record<string, unknown> } | undefined
-        const data = body?.code === 0 ? body.data : undefined
-        if (data && typeof data === 'object') {
-          const values = RADAR_INDICATORS.map((ind) => {
-            const v = (data as Record<string, unknown>)[ind.key]
-            return typeof v === 'number' ? v : 0
-          })
-          const radar = values.some((v) => v > 0) ? values : RADAR_FALLBACK
-          radarValues.value = radar
-
-          const history = Array.isArray((data as any).scoreHistory)
-            ? ((data as any).scoreHistory as { score: number; scoredAt: string }[])
-            : []
-          const sorted = [...history]
-            .filter((h) => typeof h.score === 'number')
-            .sort(
-              (a, b) =>
-                new Date(a.scoredAt).getTime() - new Date(b.scoredAt).getTime(),
-            )
-          const trend = sorted.slice(-TREND_MAX).map((h, i) => ({
-            label: sorted.length > 5 ? `#${i + 1}` : String((h as any).theme ?? '').slice(0, 4),
-            score: h.score,
-          }))
-
-          // Hero 数据（缺失时保持 null，展示占位符）
-          const ov = (data as Record<string, unknown>).overallScore
-          overallScore.value = typeof ov === 'number' ? ov : null
-          const ts = (data as Record<string, unknown>).totalSessions
-          totalSessions.value = typeof ts === 'number' ? ts : null
-
-          resolve({ radar, trend })
-          return
-        }
-        resolve({ radar: RADAR_FALLBACK, trend: [] })
-      },
-      fail: () => {
-        resolve({ radar: RADAR_FALLBACK, trend: [] })
-      },
+  try {
+    const body = await getUserProfile()
+    const data = body.code === 0 ? (body.data as unknown as Record<string, unknown> | undefined) : undefined
+    if (!data || typeof data !== 'object') {
+      return { radar: RADAR_EMPTY, trend: [] }
+    }
+    const values = RADAR_INDICATORS.map((ind) => {
+      const v = data[ind.key]
+      return typeof v === 'number' ? v : 0
     })
-  })
+    const radar = values.some((v) => v > 0) ? values : RADAR_EMPTY
+    radarValues.value = radar
+
+    const history = Array.isArray(data.scoreHistory)
+      ? (data.scoreHistory as { score: number; scoredAt: string; theme?: string }[])
+      : []
+    const sorted = [...history]
+      .filter((h) => typeof h.score === 'number')
+      .sort((a, b) => new Date(a.scoredAt).getTime() - new Date(b.scoredAt).getTime())
+    const trend = sorted.slice(-TREND_MAX).map((h, i) => ({
+      label: sorted.length > 5 ? `#${i + 1}` : String(h.theme ?? '').slice(0, 4),
+      score: h.score,
+    }))
+
+    // Hero 数据（缺失或 0 场训练时显示占位符，避免展示无意义的 0 分）
+    const ts = data.totalSessions
+    totalSessions.value = typeof ts === 'number' ? ts : null
+    const ov = data.overallScore
+    overallScore.value = typeof ov === 'number' && ts !== 0 ? ov : null
+
+    return { radar, trend }
+  } catch {
+    return { radar: RADAR_EMPTY, trend: [] }
+  }
 }
 
 // ── Build echarts radar option ──
@@ -512,6 +526,7 @@ onMounted(() => {
 onShow(() => {
   refreshCharts()
   loadPlanBadge()
+  loadUnreadCount()
 })
 
 onUnmounted(() => {
@@ -616,6 +631,46 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 6rpx;
   min-width: 0;
+}
+
+.hero-bell {
+  position: relative;
+  margin-left: auto;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  border: 2rpx solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hero-bell:active {
+  opacity: 0.8;
+}
+
+.hero-bell-icon {
+  font-size: 32rpx;
+  line-height: 1;
+}
+
+.hero-bell-badge {
+  position: absolute;
+  top: -10rpx;
+  right: -10rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
+  border-radius: 16rpx;
+  background: #ff5a5f;
+  color: #ffffff;
+  font-size: 20rpx;
+  line-height: 32rpx;
+  text-align: center;
+  box-sizing: border-box;
+  box-shadow: 0 2rpx 6rpx rgba(255, 90, 95, 0.4);
 }
 
 .hero-hello {

@@ -1,0 +1,20 @@
+{
+  "name": "admin-zbb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "阅谈智伴 · 管理员控制台（admin-zbb）：直接调用根后端 /api/admin/** 的运营管理端",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @admin-zbb/console",
+    "dev:console": "npm run dev -w @admin-zbb/console",
+    "type-check": "npm run type-check -w @admin-zbb/contracts && npm run type-check -w @admin-zbb/console",
+    "build": "npm run build -w @admin-zbb/console",
+    "preview": "npm run preview -w @admin-zbb/console"
+  },
+  "devDependencies": {
+    "typescript": "~5.7.3"
+  }
+}

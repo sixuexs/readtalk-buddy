@@ -1,5 +1,5 @@
-import { BASE_URL } from '@/config'
 import type { ReviewReq, ReviewRes, TranscribeRes } from '@/types/assist'
+import { request, uploadJson } from '@/utils/request'
 
 /**
  * 上传录音并转写（multipart/form-data）。
@@ -12,34 +12,20 @@ export function transcribeAudio(
   format = 'mp3',
   sampleRate = 16000,
 ): Promise<TranscribeRes> {
-  return new Promise((resolve, reject) => {
-    uni.uploadFile({
-      url: `${BASE_URL}/api/simulation/assist/transcribe`,
-      filePath,
-      name: 'audio',
-      formData: { format, sampleRate: String(sampleRate) },
-      success: (res) => {
-        try {
-          resolve(JSON.parse(res.data) as TranscribeRes)
-        } catch (e) {
-          reject(e)
-        }
-      },
-      fail: reject,
-    })
+  return uploadJson<TranscribeRes>({
+    url: '/api/simulation/assist/transcribe',
+    filePath,
+    name: 'audio',
+    formData: { format, sampleRate: String(sampleRate) },
   })
 }
 
 /** 归属确认后提交复盘：五维评分 + 三库落库（LLM 同步调用，耗时较长） */
 export function submitReview(body: ReviewReq): Promise<ReviewRes> {
-  return new Promise((resolve, reject) => {
-    uni.request({
-      url: `${BASE_URL}/api/simulation/assist/review`,
-      method: 'POST',
-      data: body,
-      timeout: 120000,
-      success: (res) => resolve(res.data as ReviewRes),
-      fail: reject,
-    })
+  return request<ReviewRes>({
+    url: '/api/simulation/assist/review',
+    method: 'POST',
+    data: body,
+    timeout: 120000,
   })
 }

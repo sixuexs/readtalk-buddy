@@ -149,6 +149,7 @@ public class IntimacyValidationSeed {
                                         List<String> labels, int lastContactDays) {
         ContactDocument doc = new ContactDocument();
         doc.setId(mongoId);
+        doc.setUserId(1L);
         doc.setName(name);
         doc.setRelationType(relationType);
         doc.setIntimacy(0);
@@ -197,6 +198,7 @@ public class IntimacyValidationSeed {
 
         ConversationDocument doc = new ConversationDocument();
         doc.setId(sessionId);
+        doc.setUserId(1L);
         doc.setRelatedContactId(relatedContactId);
         doc.setTheme("seed-test");
         doc.setPersonality("test");

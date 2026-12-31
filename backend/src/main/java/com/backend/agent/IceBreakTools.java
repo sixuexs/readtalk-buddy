@@ -3,6 +3,8 @@ package com.backend.agent;
 import com.backend.document.ContactDocument;
 import com.backend.repository.ContactRepository;
 import com.backend.repository.UserProfileRepository;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.tool.annotation.Tool;
@@ -201,6 +203,7 @@ public class IceBreakTools {
                 contact.setRelationType("朋友");
                 contact.setIntimacy(30);  // 初始亲密度
                 contact.setLastContactDays(0);
+                contact.setUserId(UserContext.currentUserId());
                 contact.setCreatedAt(LocalDateTime.now());
                 isNew = true;
             }
@@ -230,11 +233,17 @@ public class IceBreakTools {
     /** 归位联系人：优先按 contactId 查；查不到则按名字去重（防止虚拟人物/扫码重复建档）。包级可见便于测试。 */
     ContactDocument resolveContact(String contactId, List<String> otherLabels) {
         if (contactId != null && !contactId.isBlank()) {
-            ContactDocument byId = contactRepo.findById(contactId).orElse(null);
+            ContactDocument byId = contactRepo.findById(contactId)
+                    .filter(c -> UserScope.accessible(c.getUserId()))
+                    .orElse(null);
             if (byId != null) return byId;
-            log.warn("analyzeCard: contactId {} 不存在，回退名字去重", contactId);
+            log.warn("analyzeCard: contactId {} 不存在或无权访问，回退名字去重", contactId);
         }
         String name = otherLabels.isEmpty() ? "新联系人" : otherLabels.get(0);
-        return contactRepo.findFirstByName(name);
+        return contactRepo.findAllByOrderByCreatedAtDesc().stream()
+                .filter(c -> UserScope.accessible(c.getUserId()))
+                .filter(c -> name.equals(c.getName()))
+                .findFirst()
+                .orElse(null);
     }
 }

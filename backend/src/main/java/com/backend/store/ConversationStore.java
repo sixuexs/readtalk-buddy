@@ -5,6 +5,8 @@ import com.backend.document.ConversationDocument.MessageItem;
 import com.backend.model.ChatMessage;
 import com.backend.model.SessionSummary;
 import com.backend.repository.ConversationRepository;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -36,6 +38,7 @@ public class ConversationStore {
         doc.setPersonality(personality);
         doc.setRelatedContactId(relatedContactId);
         doc.setSystemPrompt(systemPrompt);
+        doc.setUserId(UserContext.currentUserId());
 
         MessageItem item = toMessageItem(firstMessage, 1);
         doc.setMessages(new ArrayList<>(List.of(item)));
@@ -51,7 +54,7 @@ public class ConversationStore {
      * 获取会话的所有消息（转为 API DTO）
      */
     public List<ChatMessage> getMessages(String sessionId) {
-        Optional<ConversationDocument> doc = repo.findById(sessionId);
+        Optional<ConversationDocument> doc = findByIdAccessible(sessionId);
         if (doc.isEmpty()) {
             return new ArrayList<>();
         }
@@ -64,7 +67,7 @@ public class ConversationStore {
      * 向会话追加一条消息
      */
     public void appendMessage(String sessionId, ChatMessage message) {
-        Optional<ConversationDocument> opt = repo.findById(sessionId);
+        Optional<ConversationDocument> opt = findByIdAccessible(sessionId);
         if (opt.isEmpty()) {
             return;
         }
@@ -80,23 +83,23 @@ public class ConversationStore {
      * 获取会话的 systemPrompt（修复之前硬编码 prompt 的问题）
      */
     public String getSystemPrompt(String sessionId) {
-        return repo.findById(sessionId)
+        return findByIdAccessible(sessionId)
                 .map(ConversationDocument::getSystemPrompt)
                 .orElse("你正在参与一个情景模拟对话。请自然、友好地回复对方，保持对话流畅。");
     }
 
     /**
-     * 检查会话是否存在
+     * 检查会话是否存在（仅当前用户可见的会话）
      */
     public boolean sessionExists(String sessionId) {
-        return repo.existsById(sessionId);
+        return findByIdAccessible(sessionId).isPresent();
     }
 
     /**
      * 获取会话关联的书友 id（供删除后重算亲密度）
      */
     public Optional<String> getRelatedContactId(String sessionId) {
-        return repo.findById(sessionId).map(ConversationDocument::getRelatedContactId);
+        return findByIdAccessible(sessionId).map(ConversationDocument::getRelatedContactId);
     }
 
     /**
@@ -112,6 +115,7 @@ public class ConversationStore {
     public List<SessionSummary> getSessionSummaries() {
         List<ConversationDocument> docs = repo.findAllByOrderByCreatedAtDesc();
         return docs.stream()
+                .filter(doc -> UserScope.accessible(doc.getUserId()))
                 .map(doc -> {
                     SessionSummary s = new SessionSummary();
                     s.setSessionId(doc.getId());
@@ -131,14 +135,21 @@ public class ConversationStore {
      * P2-7 按 id 读取会话原文档（focus 对比等运行时读取用）。
      */
     public Optional<ConversationDocument> findConversation(String sessionId) {
-        return repo.findById(sessionId);
+        return findByIdAccessible(sessionId);
+    }
+
+    private Optional<ConversationDocument> findByIdAccessible(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return Optional.empty();
+        }
+        return repo.findById(sessionId).filter(doc -> UserScope.accessible(doc.getUserId()));
     }
 
     /**
      * P2-7 专项练习：会话创建后挂接焦点字段（子技能 / 基线 / 计划任务 id）。
      */
     public void attachFocus(String sessionId, String focusSubSkill, Integer focusBaseline, String prescriptionTaskId) {
-        repo.findById(sessionId).ifPresent(doc -> {
+        findByIdAccessible(sessionId).ifPresent(doc -> {
             doc.setFocusSubSkill(focusSubSkill);
             doc.setFocusBaseline(focusBaseline);
             doc.setPrescriptionTaskId(prescriptionTaskId);
@@ -153,18 +164,18 @@ public class ConversationStore {
      * 获取评分（如果有）
      */
     public Optional<Integer> getScore(String sessionId) {
-        return repo.findById(sessionId).map(ConversationDocument::getScore);
+        return findByIdAccessible(sessionId).map(ConversationDocument::getScore);
     }
 
     /**
      * 获取详细评分（如果有）
      */
     public Optional<ConversationDocument.Evaluation> getEvaluation(String sessionId) {
-        return repo.findById(sessionId).map(ConversationDocument::getEvaluation);
+        return findByIdAccessible(sessionId).map(ConversationDocument::getEvaluation);
     }
 
     public void saveScore(String sessionId, int score, ConversationDocument.Evaluation evaluation) {
-        repo.findById(sessionId).ifPresent(doc -> {
+        findByIdAccessible(sessionId).ifPresent(doc -> {
             doc.setScore(score);
             doc.setEvaluation(evaluation);
             doc.setUpdatedAt(LocalDateTime.now());
@@ -176,7 +187,7 @@ public class ConversationStore {
      * 保存会后复盘自评（状态标签 + 评语）
      */
     public void saveSelfReview(String sessionId, String selfState, String selfComment) {
-        repo.findById(sessionId).ifPresent(doc -> {
+        findByIdAccessible(sessionId).ifPresent(doc -> {
             doc.setSelfState(selfState);
             doc.setSelfComment(selfComment);
             doc.setUpdatedAt(LocalDateTime.now());
@@ -191,7 +202,7 @@ public class ConversationStore {
      * 获取自评（如果有）
      */
     public Optional<SelfReview> getSelfReview(String sessionId) {
-        return repo.findById(sessionId)
+        return findByIdAccessible(sessionId)
                 .map(doc -> new SelfReview(doc.getSelfState(), doc.getSelfComment()));
     }
 

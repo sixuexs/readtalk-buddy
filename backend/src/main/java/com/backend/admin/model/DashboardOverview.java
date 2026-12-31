@@ -11,9 +11,10 @@ import java.util.List;
 /**
  * 后台仪表盘总览（GET /api/admin/dashboard/overview）。
  *
- * <p>JSON 结构：{counts, score, subSkills, intimacyDistribution, growth}。
+ * <p>JSON 结构：{counts, score, subSkills, growth}。
  * 全部字段由 {@code AdminDashboardService} 在演示级数据量下内存聚合产生；
- * 无数据时数值为 0、列表为空（subSkills 恒为 16 项，intimacyDistribution 恒为 3 段）。
+ * 无数据时数值为 0、列表为空（subSkills 恒为 16 项）。
+ * 仅平台级聚合，不含任何用户私密内容或社交关系数据。
  */
 @Data
 @NoArgsConstructor
@@ -23,10 +24,9 @@ public class DashboardOverview {
     private Counts counts;
     private Score score;
     private List<SubSkillStat> subSkills = new ArrayList<>();
-    private List<Bucket> intimacyDistribution = new ArrayList<>();
     private Growth growth;
 
-    /** 统计卡：会话/联系人/虚拟角色/预警总数。 */
+    /** 统计卡：用户/会话/虚拟角色总数（跨全部用户聚合，不含社交关系）。 */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -36,9 +36,10 @@ public class DashboardOverview {
         private long conversationsUnscored;
         private long originSimulation;
         private long originOffline;
-        private long contactsTotal;
         private long virtualCharactersTotal;
-        private long warningsTotal;
+        /** 注册用户总数 / 启用用户数（user_account）。 */
+        private long usersTotal;
+        private long usersEnabled;
     }
 
     /** 评分区：总分均值 + 五维均值 + 分数段分布 + 最近趋势。 */
@@ -64,7 +65,7 @@ public class DashboardOverview {
         private double relaxation;
     }
 
-    /** 通用计数桶（分数段 / 亲密度区间）。 */
+    /** 通用计数桶（分数段）。 */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

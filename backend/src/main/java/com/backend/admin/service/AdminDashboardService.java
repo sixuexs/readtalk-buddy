@@ -2,14 +2,13 @@ package com.backend.admin.service;
 
 import com.backend.admin.model.DashboardOverview;
 import com.backend.constant.SubSkillConstants;
-import com.backend.document.ContactDocument;
 import com.backend.document.ConversationDocument;
 import com.backend.document.UserProfileDocument;
-import com.backend.repository.ContactRepository;
 import com.backend.repository.ConversationRepository;
 import com.backend.repository.UserProfileRepository;
 import com.backend.repository.VirtualCharacterRepository;
-import com.backend.service.WarningService;
+import com.backend.user.document.UserAccountDocument;
+import com.backend.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,20 +16,22 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
- * 后台仪表盘聚合服务（单用户演示版，演示级数据量）。
+ * 后台仪表盘聚合服务（多用户聚合，演示级数据量）。
  *
- * <p>数据获取策略：conversation / contacts 全量 {@code findAll()} 后内存聚合，避免为
- * 演示规模引入复杂聚合管道；画像取 {@code findDefault()}（可能为空，全部字段容错）；
- * 预警数复用 {@link WarningService#checkAllContacts()}（失败降级 0）。
+ * <p>数据获取策略：conversation / user_profile / user_account 全量
+ * {@code findAll()} 后内存聚合，避免为演示规模引入复杂聚合管道。
  *
- * <p>容错约定：evaluation/messages/origin 等字段可为 null；origin 为 null/空白按
+ * <p>只输出平台级聚合指标，不读取、不输出任何用户私密对话内容或社交关系数据。
+ *
+ * <p>子技能均值 = 各用户画像中非 null 均值再取平均，样本数 = 各用户样本数之和；
+ * 成长区 = 当前连续天数求和、最佳连续取最大值、徽章数求和。
+ * 容错约定：evaluation/messages/origin 等字段可为 null；origin 为 null/空白按
  * simulation 统计；画像缺失时 subSkills 仍返回 16 项（avg=null、sampleCount=0）。
  */
 @Service
@@ -44,35 +45,40 @@ public class AdminDashboardService {
     private static final int TREND_LIMIT = 20;
 
     private final ConversationRepository conversationRepo;
-    private final ContactRepository contactRepo;
     private final UserProfileRepository userProfileRepo;
     private final VirtualCharacterRepository virtualCharacterRepo;
-    private final WarningService warningService;
+    private final UserAccountRepository userAccountRepo;
 
     /** 仪表盘总览。 */
     public DashboardOverview overview() {
+        List<UserAccountDocument> users = nullSafe(userAccountRepo.findAll());
         List<ConversationDocument> conversations = nullSafe(conversationRepo.findAll());
-        List<ContactDocument> contacts = nullSafe(contactRepo.findAll());
-        UserProfileDocument profile = loadProfile();
+        List<UserProfileDocument> profiles = nullSafe(userProfileRepo.findAll());
 
         DashboardOverview overview = new DashboardOverview();
-        overview.setCounts(buildCounts(conversations, contacts));
+        overview.setCounts(buildCounts(users, conversations));
         overview.setScore(buildScore(conversations));
-        overview.setSubSkills(buildSubSkills(profile));
-        overview.setIntimacyDistribution(buildIntimacyDistribution(contacts));
-        overview.setGrowth(buildGrowth(profile));
+        overview.setSubSkills(buildSubSkills(profiles));
+        overview.setGrowth(buildGrowth(profiles));
         return overview;
-    }
-
-    private UserProfileDocument loadProfile() {
-        Optional<UserProfileDocument> profile = userProfileRepo.findDefault();
-        return profile == null ? null : profile.orElse(null);
     }
 
     // ──── 统计卡 ────
 
-    private DashboardOverview.Counts buildCounts(List<ConversationDocument> conversations,
-                                                 List<ContactDocument> contacts) {
+    private DashboardOverview.Counts buildCounts(List<UserAccountDocument> users,
+                                                 List<ConversationDocument> conversations) {
+        long usersTotal = 0;
+        long usersEnabled = 0;
+        for (UserAccountDocument u : users) {
+            if (u == null) {
+                continue;
+            }
+            usersTotal++;
+            if (u.isEnabled()) {
+                usersEnabled++;
+            }
+        }
+
         long total = 0;
         long scored = 0;
         long originSimulation = 0;
@@ -92,24 +98,9 @@ public class AdminDashboardService {
                 originOffline++;
             }
         }
-        long contactsTotal = contacts.stream().filter(Objects::nonNull).count();
         return new DashboardOverview.Counts(total, scored, total - scored,
-                originSimulation, originOffline, contactsTotal,
-                virtualCharacterRepo.count(), countWarnings());
-    }
-
-    /** 预警总数：复用规则引擎，异常降级 0（仪表盘不应因预警失败整体报错）。 */
-    private long countWarnings() {
-        try {
-            Map<String, Object> result = warningService.checkAllContacts();
-            Object warnings = result == null ? null : result.get("warnings");
-            if (warnings instanceof Collection<?> collection) {
-                return collection.size();
-            }
-        } catch (Exception e) {
-            log.warn("仪表盘统计预警数失败，按 0 处理: {}", e.getMessage());
-        }
-        return 0L;
+                originSimulation, originOffline,
+                virtualCharacterRepo.count(), usersTotal, usersEnabled);
     }
 
     // ──── 评分区 ────
@@ -190,55 +181,64 @@ public class AdminDashboardService {
 
     // ──── 子技能 ────
 
-    /** 16 项子技能全列出；画像缺失时 avg=null、sampleCount=0。 */
-    private List<DashboardOverview.SubSkillStat> buildSubSkills(UserProfileDocument profile) {
-        Map<String, Integer> averages = profile == null || profile.getSubSkillAverages() == null
-                ? Map.of() : profile.getSubSkillAverages();
-        Map<String, Integer> sampleCounts = profile == null || profile.getSubSkillSampleCount() == null
-                ? Map.of() : profile.getSubSkillSampleCount();
+    /** 16 项子技能全列出（跨用户聚合）；无画像或无样本时 avg=null、sampleCount=0。 */
+    private List<DashboardOverview.SubSkillStat> buildSubSkills(List<UserProfileDocument> profiles) {
+        Map<String, Double> sums = new HashMap<>();
+        Map<String, Integer> avgCounts = new HashMap<>();
+        Map<String, Integer> sampleCounts = new HashMap<>();
+
+        for (UserProfileDocument profile : profiles) {
+            if (profile == null) {
+                continue;
+            }
+            Map<String, Integer> averages = profile.getSubSkillAverages();
+            if (averages != null) {
+                for (SubSkillConstants.SubSkill subSkill : SubSkillConstants.ALL) {
+                    Integer v = averages.get(subSkill.key());
+                    if (v != null) {
+                        sums.merge(subSkill.key(), v.doubleValue(), Double::sum);
+                        avgCounts.merge(subSkill.key(), 1, Integer::sum);
+                    }
+                }
+            }
+            Map<String, Integer> counts = profile.getSubSkillSampleCount();
+            if (counts != null) {
+                for (SubSkillConstants.SubSkill subSkill : SubSkillConstants.ALL) {
+                    Integer c = counts.get(subSkill.key());
+                    if (c != null) {
+                        sampleCounts.merge(subSkill.key(), c, Integer::sum);
+                    }
+                }
+            }
+        }
 
         List<DashboardOverview.SubSkillStat> stats = new ArrayList<>(SubSkillConstants.ALL.size());
         for (SubSkillConstants.SubSkill subSkill : SubSkillConstants.ALL) {
+            int count = avgCounts.getOrDefault(subSkill.key(), 0);
+            Integer avg = count == 0 ? null
+                    : (int) Math.round(sums.getOrDefault(subSkill.key(), 0.0) / count);
             stats.add(new DashboardOverview.SubSkillStat(
                     subSkill.key(), subSkill.cnName(), subSkill.dimension(),
-                    averages.get(subSkill.key()),
-                    sampleCounts.getOrDefault(subSkill.key(), 0)));
+                    avg, sampleCounts.getOrDefault(subSkill.key(), 0)));
         }
         return stats;
     }
 
-    // ──── 亲密度分布 ────
-
-    /** 亲密度分箱：0-39 / 40-69 / 70-100（&lt;0 容错并入首段）。 */
-    private List<DashboardOverview.Bucket> buildIntimacyDistribution(List<ContactDocument> contacts) {
-        long[] buckets = new long[3];
-        for (ContactDocument contact : contacts) {
-            if (contact == null) {
-                continue;
-            }
-            int intimacy = contact.getIntimacy();
-            if (intimacy <= 39) {
-                buckets[0]++;
-            } else if (intimacy <= 69) {
-                buckets[1]++;
-            } else {
-                buckets[2]++;
-            }
-        }
-        return List.of(
-                new DashboardOverview.Bucket("0-39", buckets[0]),
-                new DashboardOverview.Bucket("40-69", buckets[1]),
-                new DashboardOverview.Bucket("70-100", buckets[2]));
-    }
-
     // ──── 成长区 ────
 
-    private DashboardOverview.Growth buildGrowth(UserProfileDocument profile) {
-        if (profile == null) {
-            return new DashboardOverview.Growth(0, 0, 0);
+    private DashboardOverview.Growth buildGrowth(List<UserProfileDocument> profiles) {
+        int streakDays = 0;
+        int bestStreak = 0;
+        int badgesCount = 0;
+        for (UserProfileDocument profile : profiles) {
+            if (profile == null) {
+                continue;
+            }
+            streakDays += Math.max(0, profile.getStreakDays());
+            bestStreak = Math.max(bestStreak, profile.getBestStreak());
+            badgesCount += profile.getBadges() == null ? 0 : profile.getBadges().size();
         }
-        int badgesCount = profile.getBadges() == null ? 0 : profile.getBadges().size();
-        return new DashboardOverview.Growth(profile.getStreakDays(), profile.getBestStreak(), badgesCount);
+        return new DashboardOverview.Growth(streakDays, bestStreak, badgesCount);
     }
 
     // ──── 工具方法 ────

@@ -9,14 +9,6 @@ import java.util.Optional;
 @Repository
 public interface UserProfileRepository extends MongoRepository<UserProfileDocument, String> {
 
-    /** 获取用户画像（单用户模式，id="default"） */
-    default Optional<UserProfileDocument> findDefault() {
-        return findById("default");
-    }
-
-    /** 按用户ID查找画像 */
+    /** 按用户ID查找画像（当前用户由登录上下文 / token 决定，不再有单用户默认文档） */
     Optional<UserProfileDocument> findByUserId(Long userId);
-
-    /** 获取最近更新的用户画像（供 RelationAdviceService 使用） */
-    UserProfileDocument findFirstByOrderByLastUpdatedDesc();
 }

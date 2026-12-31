@@ -1,11 +1,17 @@
 package com.backend.controller;
 
+import com.backend.analytics.UserEventTypes;
+import com.backend.analytics.service.UserEventService;
 import com.backend.constant.SubSkillConstants;
 import com.backend.document.ConversationDocument;
 import com.backend.document.UserProfileDocument;
 import com.backend.model.ApiResponse;
 import com.backend.repository.ConversationRepository;
 import com.backend.repository.UserProfileRepository;
+import com.backend.user.UserContext;
+import com.backend.user.UserScope;
+import com.backend.user.document.UserAccountDocument;
+import com.backend.user.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -24,33 +30,49 @@ public class UserProfileController {
 
     private final UserProfileRepository userProfileRepository;
     private final ConversationRepository conversationRepository;
+    private final UserEventService userEventService;
+    private final UserAccountRepository userAccountRepository;
 
-    /** 获取用户档案（含名片字段）。userId 默认 1；查无时回退单用户 default 文档。 */
+    /**
+     * 获取当前登录用户的档案（含名片字段）。userId 一律取自 token，不接受请求参数覆盖。
+     *
+     * <p>无画像文档（历史账号/未建档）时返回空画像（零值 + 账号昵称），不落库：
+     * 新用户端各页面可直接渲染默认态，PUT /api/user/profile 保存时再建档。
+     */
     @GetMapping("/profile")
-    public ApiResponse<?> getProfile(@RequestParam(value = "userId", required = false) Long userId) {
-        Long uid = userId == null ? 1L : userId;
-        UserProfileDocument doc = userProfileRepository.findByUserId(uid)
-                .or(() -> userProfileRepository.findDefault())
-                .orElse(null);
+    public ApiResponse<?> getProfile() {
+        long uid = UserContext.currentUserId();
+        UserProfileDocument doc = userProfileRepository.findByUserId(uid).orElse(null);
         if (doc == null) {
-            return new ApiResponse<>(404, Map.of("message", "profile not found"));
+            doc = emptyProfile(uid);
         }
+        userEventService.record(uid, UserEventTypes.PROFILE_VIEW, null);
         return ApiResponse.ok(doc);
     }
 
-    /** 更新名片字段。文档不存在时自动创建（单用户 id="default"），确保保存不丢失。 */
+    /** 空画像视图（不保存）：id/userId 对齐建档规则，显示名取账号昵称（缺省用户名）。 */
+    private UserProfileDocument emptyProfile(long uid) {
+        UserProfileDocument doc = new UserProfileDocument();
+        doc.setId(uid == UserContext.DEFAULT_USER_ID ? "default" : "profile-" + uid);
+        doc.setUserId(uid);
+        UserAccountDocument account = userAccountRepository.findById(uid).orElse(null);
+        if (account != null) {
+            String nickname = account.getNickname();
+            doc.setDisplayName(nickname == null || nickname.isBlank() ? account.getUsername() : nickname);
+        }
+        return doc;
+    }
+
+    /** 更新当前用户名片字段。文档不存在时自动创建（演示用户 id="default"，其余 profile-{userId}）。 */
     @PutMapping("/profile")
     public ApiResponse<?> updateProfile(@RequestBody Map<String, Object> body) {
-        Long userId = body.get("userId") == null ? 1L : Long.valueOf(String.valueOf(body.get("userId")));
+        long userId = UserContext.currentUserId();
         UserProfileDocument doc = userProfileRepository.findByUserId(userId)
-                .or(() -> userProfileRepository.findDefault())
                 .orElseGet(UserProfileDocument::new);
         if (doc.getId() == null || doc.getId().isBlank()) {
-            doc.setId("default");
+            doc.setId(userId == UserContext.DEFAULT_USER_ID ? "default" : "profile-" + userId);
         }
-        if (doc.getUserId() == null) {
-            doc.setUserId(userId);
-        }
+        doc.setUserId(userId);
         if (body.get("displayName") != null) {
             doc.setDisplayName(String.valueOf(body.get("displayName")));
         }
@@ -80,10 +102,8 @@ public class UserProfileController {
     /** 更新周目标打卡状态（status 与 weeklyGoals 下标对齐）。P0-3：新勾选必须附 ≥5 字复盘附言。 */
     @PutMapping("/profile/weekly-goals")
     public ApiResponse<?> updateWeeklyGoals(@RequestBody Map<String, Object> body) {
-        Long userId = body.get("userId") == null ? 1L : Long.valueOf(String.valueOf(body.get("userId")));
-        UserProfileDocument doc = userProfileRepository.findByUserId(userId)
-                .or(() -> userProfileRepository.findDefault())
-                .orElse(null);
+        long userId = UserContext.currentUserId();
+        UserProfileDocument doc = userProfileRepository.findByUserId(userId).orElse(null);
         if (doc == null) {
             return new ApiResponse<>(404, Map.of("message", "profile not found"));
         }
@@ -160,7 +180,11 @@ public class UserProfileController {
         }
         int cap = Math.max(1, Math.min(limit, 100));
         List<Map<String, Object>> items = new ArrayList<>();
+        long uid = UserContext.currentUserId();
         for (ConversationDocument conv : conversationRepository.findAllByOrderByCreatedAtDesc()) {
+            if (!UserScope.ownedBy(conv.getUserId(), uid)) {
+                continue;
+            }
             if (items.size() >= cap) {
                 break;
             }

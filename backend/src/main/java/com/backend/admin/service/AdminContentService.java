@@ -71,8 +71,7 @@ public class AdminContentService {
     }
 
     /** 更新虚拟人物：校验存在（404）→ 同 name 校验 → 更新字段与 updatedAt → 保存 → 审计。 */
-    public VirtualCharacterDocument updateCharacter(String id, VirtualCharacterDocument request,
-                                                    String username, String ip) {
+    public VirtualCharacterDocument updateCharacter(String id, VirtualCharacterDocument request,  String username, String ip) {
         VirtualCharacterDocument doc = requireCharacter(id);
         String name = validateCharacterName(request == null ? null : request.getName());
 
